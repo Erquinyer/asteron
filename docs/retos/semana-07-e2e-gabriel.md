@@ -1,0 +1,84 @@
+# Semana 7 — Playwright a fondo · flujo C: programar un turno (Gabriel)
+
+> Tema común E2E. La base de la suite (BD de pruebas, sesión reutilizada, datos por API) va en el PR #21.
+
+## Los 3 flujos críticos (propuesta para el grupo)
+
+| Flujo | Por qué es crítico | Responsable |
+|---|---|---|
+| A. Acceso y permisos | Mueve **acceso**: si un rol ve o escribe en un módulo que no le toca, se rompe la seguridad del sistema | _por asignar_ |
+| B. Pedido → proyecto | Es el negocio de Macromet de punta a punta: sin él no hay fases ni producción que seguir | _por asignar_ |
+| C. Programar un turno | Lo hace el líder de planta **todos los días**: si falla, la planta no sabe quién trabaja en qué máquina ni cuánto avanza cada fase | @Erquinyer |
+
+## Tests del flujo C
+
+`e2e/tests/programar-turno.spec.js`:
+
+| Test | Tipo |
+|---|---|
+| debe programar un turno para hoy y mostrarlo en el grupo de su proyecto | Caso feliz |
+| no debe ofrecer un operario que ya tiene un turno ese día | Error visible (regla de disponibilidad) |
+| debe avisar que la fase exige un equipo cuando no se elige máquina | Error visible (validación) |
+
+- **Datos**: el operario, la máquina, el proyecto y el turno previo se crean por API (`tests/support/programacion.js`), con sufijo `randomUUID`.
+- **Objeto de página**: `tests/support/programacion-page.js` (solo locators y acciones, sin aserciones).
+- Ningún `waitForTimeout`.
+
+**Accesibilidad corregida en `TurnoModal.jsx`** (el reto pide arreglarla antes de recurrir a `getByTestId`):
+- Los `<label>` no estaban asociados a sus campos. Se agregó `htmlFor`/`id`.
+- El modal no era un `dialog`. Se agregó `role="dialog"`, `aria-modal` y `aria-labelledby`.
+- La X de cerrar no tenía nombre. Se agregó `aria-label="Cerrar"`.
+
+## Parte 3: defectos de tiempos
+
+`e2e/tests/programar-turno-tiempos.spec.js`, con `tests/support/network.js` para retrasar respuestas:
+
+| Qué se probó | Retraso | Resultado |
+|---|---|---|
+| Doble clic en **Programar actividad** | `POST /api/programacion` +500 ms | **Sin defecto.** Sale 1 solo `POST` y queda 1 turno en la BD: `disabled={saving}` ya bloquea el segundo clic. |
+| Cambiar la fecha mientras carga la disponibilidad | `GET /ocupados?fecha=<hoy>` +1,5 s | **Defecto.** La respuesta de *hoy* llegaba después de la de *mañana* y la pisaba: un operario ocupado mañana aparecía como libre (`Expected: 0, Received: 1`). Quien programaba llenaba todo el formulario y recibía un 409 al final. |
+
+**Corrección:** en los dos `useEffect` de `TurnoModal.jsx` (disponibilidad y fases del proyecto) se descarta la respuesta si la fecha o el proyecto ya cambiaron (bandera `vigente` en el cleanup). El test falla siempre sin la corrección y pasa con ella.
+
+## Mutante
+
+En `TurnoModal.jsx` se quitó `&& !esOcupadoOperario(u.id_usuario)` del filtro de operarios. Lo detectaron dos tests:
+
+- `no debe ofrecer un operario que ya tiene un turno ese día`
+- `no debe ofrecer un operario ocupado aunque la disponibilidad de otra fecha llegue tarde`
+
+Ambos fallaron con:
+
+```
+expect(locator).toHaveCount(expected) failed
+Locator:  getByRole('dialog', { name: 'Nueva actividad' }).getByLabel('Operario').getByRole('option', { name: 'Operario ABE75157' })
+Expected: 0
+Received: 1
+```
+
+## Estabilidad
+
+- `pnpm exec playwright test --repeat-each=5 --workers=4`: 36/36, varias veces seguidas.
+- Además pasaron 141/141 con `--repeat-each=20` y 211/211 con `--repeat-each=30 --workers=6`.
+
+En el camino aparecieron dos intermitencias, y ninguna se resolvió con reintentos:
+
+1. **Choque de datos de prueba.** Dos workers creaban datos en el mismo milisegundo con `Date.now()` y un aleatorio pequeño. Se cambió a `randomUUID()` (`unico()`/`sufijoUnico()` en `tests/support/api.js`).
+2. **Defecto real del backend.** Ver la tabla de abajo. Los tests ahora envían su propio `codigo_empleado`.
+
+Hubo además **un fallo aislado sin explicar**: 1 de 36 en una corrida, antes de las corridas largas. No quedó registrado y no se volvió a ver en más de 350 ejecuciones.
+
+## Defectos del backend encontrados (fuera del flujo C, para registrar como incidencia)
+
+| Defecto | Cómo aparece | Causa |
+|---|---|---|
+| Dos altas de usuario en paralelo, sin `codigo_empleado`, chocan con **409** "El correo o código ya está registrado" | Crear usuarios a la vez desde varios workers | `usuarios.create` lee el último `EMP-NNN` y le suma 1 sin bloqueo, y el hash de bcrypt hace más ancha la ventana. Además ordena como texto: después de `EMP-999` vuelve a generar `EMP-1000` para siempre. |
+| `POST /maquinaria` con un `codigo` de más de 20 caracteres responde **500** "Error al crear equipo" | Código largo en el alta de máquina | `ER_DATA_TOO_LONG` cae en el `catch` genérico. Es el mismo patrón que se corrigió en clientes en S6. |
+
+## Cómo correrlo
+
+```bash
+cd e2e
+pnpm bd:pruebas
+pnpm exec playwright test tests/programar-turno.spec.js tests/programar-turno-tiempos.spec.js --repeat-each=5
+```

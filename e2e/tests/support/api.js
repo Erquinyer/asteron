@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, request } from '@playwright/test';
 import { API_URL } from '../../entorno.js';
 
@@ -24,4 +25,6 @@ export async function apiComo(usuario) {
 
 // Valor único por corrida y por worker: los tests corren en paralelo sobre la
 // misma BD, así que dos tests nunca deben crear datos con el mismo nombre.
-export const unico = (prefijo) => `${prefijo} ${Date.now()}-${Math.floor(Math.random() * 1e4)}`;
+// Date.now() no basta: dos workers pueden crear datos en el mismo milisegundo.
+export const sufijoUnico = () => randomUUID().slice(0, 8);
+export const unico = (prefijo) => `${prefijo} ${sufijoUnico()}`;
