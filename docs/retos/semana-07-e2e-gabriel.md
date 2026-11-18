@@ -68,12 +68,12 @@ En el camino aparecieron dos intermitencias, y ninguna se resolvió con reintent
 
 Hubo además **un fallo aislado sin explicar**: 1 de 36 en una corrida, antes de las corridas largas. No quedó registrado y no se volvió a ver en más de 350 ejecuciones.
 
-## Defectos del backend encontrados (fuera del flujo C, para registrar como incidencia)
+## Defectos del backend encontrados (fuera del flujo C)
 
-| Defecto | Cómo aparece | Causa |
-|---|---|---|
-| Dos altas de usuario en paralelo, sin `codigo_empleado`, chocan con **409** "El correo o código ya está registrado" | Crear usuarios a la vez desde varios workers | `usuarios.create` lee el último `EMP-NNN` y le suma 1 sin bloqueo, y el hash de bcrypt hace más ancha la ventana. Además ordena como texto: después de `EMP-999` vuelve a generar `EMP-1000` para siempre. |
-| `POST /maquinaria` con un `codigo` de más de 20 caracteres responde **500** "Error al crear equipo" | Código largo en el alta de máquina | `ER_DATA_TOO_LONG` cae en el `catch` genérico. Es el mismo patrón que se corrigió en clientes en S6. |
+| Defecto | Cómo aparece | Causa | Estado |
+|---|---|---|---|
+| Dos altas de usuario en paralelo, sin `codigo_empleado`, chocan con **409** "El correo o código ya está registrado" | Crear usuarios a la vez desde varios workers | `usuarios.create` lee el último `EMP-NNN` y le suma 1 sin bloqueo, y el hash de bcrypt hace más ancha la ventana. Además ordena como texto: después de `EMP-999` vuelve a generar `EMP-1000` para siempre. | Registrado en #25 |
+| `POST /maquinaria` con un `codigo` de más de 20 caracteres responde **500** "Error al crear equipo" | Código largo en el alta de máquina | `ER_DATA_TOO_LONG` cae en el `catch` genérico. Es el mismo patrón que se corrigió en clientes en S6. | #26, corregido en #27 (también el código repetido, que daba 500) |
 
 ## Cómo correrlo
 
