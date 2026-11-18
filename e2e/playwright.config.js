@@ -1,30 +1,47 @@
 import { defineConfig, devices } from '@playwright/test';
+import { API_PORT, BACKEND_ENV, FRONT_PORT, FRONT_URL, SESION_ADMIN } from './entorno.js';
 
-// Puerto del frontend. Se cambia con FRONT_PORT si el 5173 ya está ocupado.
-const port = Number(process.env.FRONT_PORT ?? 5173);
-
+// Antes de correr: "pnpm bd:pruebas" levanta la BD de pruebas (mysql-test, puerto 3308).
+// Playwright recrea esa BD con el seed y levanta el backend y el frontend por su cuenta.
 export default defineConfig({
   testDir: './tests',
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: FRONT_URL,
     // Guarda la traza solo cuando un test falla y se reintenta (se abre con "pnpm report")
     trace: 'on-first-retry',
   },
   // Lista en la terminal + reporte HTML que se abre con "pnpm report"
   reporter: [['list'], ['html', { open: 'never' }]],
   retries: process.env.CI ? 1 : 0,
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Playwright levanta el frontend de Asteron. El backend (puerto 3000) y MySQL
-  // deben estar corriendo antes de ejecutar los tests.
-  // Se lanza vite con node directamente para que Playwright pueda detenerlo al terminar.
-  webServer: {
-    command: `node node_modules/vite/bin/vite.js --port ${port} --strictPort`,
-    cwd: '../frontend',
-    url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
-    // El E2E siempre usa el backend local, sin importar la IP que tenga frontend/.env
-    // (esa IP cambia según la red cuando se prueba la app en el celular).
-    // Vite da prioridad a esta variable sobre el archivo .env.
-    env: { VITE_API_URL: process.env.E2E_API_URL ?? 'http://localhost:3000/api' },
-  },
+  projects: [
+    // Inicia sesión una sola vez por API y guarda la sesión para los demás tests
+    { name: 'setup', testMatch: /.*\.setup\.js/ },
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'], storageState: SESION_ADMIN },
+      dependencies: ['setup'],
+    },
+  ],
+  webServer: [
+    {
+      // Recrea la BD de pruebas con el seed y arranca el backend contra ella.
+      // BACKEND_ENV sobrescribe backend/.env.
+      command: 'node ../e2e/preparar-bd.js && node server.js',
+      cwd: '../backend',
+      env: BACKEND_ENV,
+      url: `http://localhost:${API_PORT}/api/health`,
+      reuseExistingServer: false,
+    },
+    {
+      // Se lanza vite con node directamente para que Playwright pueda detenerlo al terminar.
+      command: `node node_modules/vite/bin/vite.js --port ${FRONT_PORT} --strictPort`,
+      cwd: '../frontend',
+      url: FRONT_URL,
+      // false: si el puerto ya está ocupado (por ejemplo, un "pnpm dev" apuntando a la
+      // BD de desarrollo), Playwright falla en vez de usar ese servidor.
+      reuseExistingServer: false,
+      // Vite da prioridad a esta variable sobre frontend/.env
+      env: { VITE_API_URL: `http://localhost:${API_PORT}/api` },
+    },
+  ],
 });

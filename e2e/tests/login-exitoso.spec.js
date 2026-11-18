@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-// Usuario administrador que crea el seed (backend/scripts/seed.js).
-// Se pueden cambiar con variables de entorno para no depender de esos datos.
-const correo = process.env.E2E_CORREO ?? 'admin@macromet.com.co';
-const contrasena = process.env.E2E_CONTRASENA ?? 'admin2026';
+import { USUARIOS } from '../entorno.js';
+
+const { correo, contrasena } = USUARIOS.admin;
+
+// Este test prueba el login por la interfaz: arranca sin la sesión guardada.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 test('debe entrar al dashboard y saludar al usuario cuando las credenciales son válidas', async ({ page }) => {
   // Arrange

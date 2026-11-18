@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.34.5",
   "engines": { "node": ">=22.0.0" },
   "scripts": {
+    "bd:pruebas": "docker compose -f ../docker-compose.yml up -d --wait mysql-test",
     "test": "playwright test",
     "test:headed": "playwright test --headed",
     "test:ui": "playwright test --ui",
