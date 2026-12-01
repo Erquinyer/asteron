@@ -5,6 +5,18 @@ Proyecto SENA — Tecnología en Análisis y Desarrollo de Software.
 
 **Stack:** React 18 + Vite + Tailwind CSS · Node.js + Express · MySQL 8
 
+```mermaid
+flowchart LR
+    WEB["React (web)"] & MOVIL["App iOS/Android<br/>(Capacitor)"] -- HTTPS --> CADDY["Caddy"]
+    CADDY -- "/api/*" --> API["Express<br/>JWT · RBAC · controladores"]
+    CADDY -- resto --> NGINX["nginx<br/>build de React"]
+    API --> DB[("MySQL 8")]
+    API --> FOTOS[["uploads/evidencias"]]
+    API --> SMTP["Correo (Nodemailer)"]
+```
+
+Detalle en **[`docs/arquitectura.md`](docs/arquitectura.md)**. Cierre de T6: [visión T6 → T7](docs/vision-cierre-t6.md) · [deuda técnica y reflexión de los backends](docs/deuda-tecnica.md) · [retrospectivas](docs/retrospectivas/README.md) · [pruebas](docs/pruebas/README.md).
+
 ---
 
 ## Requisitos previos
