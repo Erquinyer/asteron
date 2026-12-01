@@ -17,6 +17,9 @@ export default function SearchableSelect({
   disabled = false,
   clearable = false,
   className = '',
+  // Nombre del campo para lectores de pantalla (RNF-14): el botón se anuncia
+  // como "<ariaLabel>: <valor elegido>", igual que un <select> con su etiqueta.
+  ariaLabel,
 }) {
   const [open, setOpen]   = useState(false)
   const [query, setQuery] = useState('')
@@ -57,6 +60,8 @@ export default function SearchableSelect({
       <button
         type="button"
         disabled={disabled}
+        aria-label={ariaLabel ? `${ariaLabel}: ${selected ? selected.label : placeholder}` : undefined}
+        aria-expanded={open}
         onClick={() => setOpen(o => !o)}
         className={`w-full h-10 flex items-center justify-between gap-2 border border-border
           rounded-control px-3 text-[13px] bg-surface2 text-left transition-colors
@@ -72,6 +77,7 @@ export default function SearchableSelect({
             <span
               role="button"
               tabIndex={0}
+              aria-label={`Quitar ${ariaLabel || 'selección'}`}
               onClick={(e) => { e.stopPropagation(); onChange('') }}
               className="p-0.5 rounded text-faint hover:text-error hover:bg-error/10 transition-colors"
             >
@@ -91,6 +97,7 @@ export default function SearchableSelect({
             <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
             <input
               ref={inputRef}
+              aria-label={searchPlaceholder.replace('…', '')}
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder={searchPlaceholder}
@@ -116,9 +123,11 @@ export default function SearchableSelect({
                   <button
                     type="button"
                     key={opt.value}
-                    onClick={() => handleSelect(opt)}
+                    disabled={opt.disabled}
+                    onClick={() => !opt.disabled && handleSelect(opt)}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left
-                      transition-colors hover:bg-hover
+                      transition-colors
+                      ${opt.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-hover'}
                       ${isSelected ? 'bg-primary/5' : ''}`}
                   >
                     <span className="min-w-0">

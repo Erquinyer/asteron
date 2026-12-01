@@ -26,7 +26,12 @@ const mañana = () => {
 }
 
 describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () => {
-  beforeEach(() => vi.resetAllMocks())
+  // Toda escritura pasa primero por requireAccion('programacion', ...): la primera consulta
+  // es el permiso del rol (acciones_modulo). Las respuestas simuladas de cada test van después.
+  beforeEach(() => {
+    vi.resetAllMocks()
+    pool.query.mockResolvedValueOnce([[{ permitido: 1 }]])
+  })
 
   it('400 si falta fecha o id_operario', async () => {
     const res = await request(app)
@@ -36,7 +41,9 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/fecha y operario/i)
-    expect(pool.query).not.toHaveBeenCalled()
+    // Solo se consultó el permiso: la validación corta antes de tocar los datos
+    expect(pool.query).toHaveBeenCalledOnce()
+    expect(pool.query.mock.calls[0][0]).toContain('acciones_modulo')
   })
 
   it('400 si la fecha es anterior a hoy (no-backdating)', async () => {
@@ -150,7 +157,12 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
 })
 
 describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si cambió"', () => {
-  beforeEach(() => vi.resetAllMocks())
+  // Toda escritura pasa primero por requireAccion('programacion', ...): la primera consulta
+  // es el permiso del rol (acciones_modulo). Las respuestas simuladas de cada test van después.
+  beforeEach(() => {
+    vi.resetAllMocks()
+    pool.query.mockResolvedValueOnce([[{ permitido: 1 }]])
+  })
 
   it('200: no bloquea editar otros campos de un turno cuya fecha ya quedó en el pasado, si la fecha no cambia', async () => {
     const fechaAntigua = new Date('2020-01-01T00:00:00')
@@ -181,5 +193,55 @@ describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si camb
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/fecha pasada/i)
+  })
+})
+
+describe('GET /api/programacion — filtros de la vista', () => {
+  // La primera consulta es el permiso de lectura (roles_permisos); se responde
+  // por texto de SQL para que el orden de las consultas no importe.
+  beforeEach(() => {
+    vi.resetAllMocks()
+    pool.query.mockImplementation(async (sql) =>
+      sql.includes('roles_permisos') ? [[{ permitido: 1 }]] : [[]])
+  })
+  const consultaTurnos = () => pool.query.mock.calls.find(([sql]) => sql.includes('FROM programacion_planta'))
+
+  it('sin parámetros filtra por el día de hoy', async () => {
+    const res = await request(app).get('/api/programacion')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+
+    expect(res.status).toBe(200)
+    const [sql, valores] = consultaTurnos()
+    expect(sql).toContain('pp.fecha BETWEEN ? AND ?')
+    expect(valores).toHaveLength(2)
+  })
+
+  it('?pendientes=1 trae lo programado o en curso de cualquier fecha', async () => {
+    const res = await request(app).get('/api/programacion?pendientes=1')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+
+    expect(res.status).toBe(200)
+    const [sql, valores] = consultaTurnos()
+    expect(sql).not.toContain('pp.fecha BETWEEN')
+    expect(sql).toContain("pp.estado IN ('programado','en_proceso')")
+    expect(valores).toEqual([])
+  })
+
+  it('?proyecto=X trae los turnos de ese proyecto de cualquier fecha', async () => {
+    const res = await request(app).get('/api/programacion?proyecto=7')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+
+    expect(res.status).toBe(200)
+    const [sql, valores] = consultaTurnos()
+    expect(sql).not.toContain('pp.fecha BETWEEN')
+    expect(sql).toContain('pp.id_proyecto = ?')
+    expect(valores).toEqual([7])
+  })
+
+  it('?proyecto=X con un rango respeta las fechas', async () => {
+    await request(app).get('/api/programacion?proyecto=7&desde=2026-10-01&hasta=2026-10-31')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+
+    expect(consultaTurnos()[1]).toEqual(['2026-10-01', '2026-10-31', 7])
   })
 })

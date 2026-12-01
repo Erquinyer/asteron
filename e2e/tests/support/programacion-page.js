@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test';
+
 // Objeto de página: locators y acciones repetidas de Programación de planta y
 // del modal "Nueva actividad". Las aserciones se quedan en los tests.
 export class ProgramacionPage {
@@ -5,8 +7,10 @@ export class ProgramacionPage {
     this.page = page;
     this.modal = page.getByRole('dialog', { name: 'Nueva actividad' });
     this.fecha = this.modal.getByLabel('Fecha');
-    this.proyecto = this.modal.getByLabel('Proyecto');
-    this.fase = this.modal.getByLabel('Fase del proyecto');
+    // Proyecto y Fase son selectores con búsqueda (SearchableSelect): un botón
+    // que se anuncia como "Proyecto: <valor>" y abre una lista filtrable.
+    this.proyecto = this.modal.getByRole('button', { name: /^Proyecto:/ });
+    this.fase = this.modal.getByRole('button', { name: /^Fase del proyecto:/ });
     this.operario = this.modal.getByLabel('Operario');
     this.maquina = this.modal.getByLabel('Máquina / Equipo');
     this.observaciones = this.modal.getByLabel('Tarea / Observaciones');
@@ -21,11 +25,17 @@ export class ProgramacionPage {
     await this.page.getByRole('button', { name: 'Programar actividad' }).click();
   }
 
-  // Elige proyecto y su fase "Corte" (la fase solo aparece tras elegir proyecto
-  // y sus opciones llegan por API: selectOption espera a que exista la opción).
+  // Elige proyecto y su fase "Corte". La fase solo aparece tras elegir proyecto
+  // y sus opciones llegan por API: el botón de Fase queda deshabilitado mientras
+  // cargan, y click() espera a que se habilite.
   async elegirProyectoYFase(proyecto) {
-    await this.proyecto.selectOption({ label: proyecto.nombre });
-    await this.fase.selectOption({ label: 'Corte (pendiente)' });
+    await this.proyecto.click();
+    await this.modal.getByLabel('Buscar proyecto por #, nombre o cliente').fill(proyecto.nombre);
+    await this.modal.getByRole('button', { name: new RegExp(proyecto.nombre) }).click();
+    await this.fase.click();
+    await this.modal.getByLabel('Buscar fase por nombre o ítem').fill('Corte');
+    await this.modal.getByRole('button', { name: /^Corte/ }).first().click();
+    await expect(this.fase).toHaveAccessibleName(/^Fase del proyecto: Corte/);
   }
 
   // Grupo desplegable del proyecto en la lista del día (colapsado por defecto)
