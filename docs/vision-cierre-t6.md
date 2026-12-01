@@ -28,7 +28,7 @@
 | Matriz de casos | 47 casos, positivos y negativos |
 | Pruebas automatizadas | 343 de backend + 48 de frontend, todas pasan. Cobertura de backend 78,7 %; Programación (módulo crítico) 70,3 % |
 | API de caja negra | Postman/Newman: 29 peticiones, 59 validaciones, 0 fallos |
-| E2E | Playwright: login y crear cliente, integrados en `develop` (2/2). "Programar un turno" (PR #24) y "registrar un pedido" (PR #20) pasan en sus ramas y esperan revisión |
+| E2E | Playwright, en el CI de cada PR desde el 1 dic: login, crear cliente, registrar un pedido (con permisos y tiempos difíciles). "Programar un turno" (PR #24) pasa en el CI y espera la aprobación de David |
 | Defectos | 11 registrados con severidad en GitHub; 10 corregidos y verificados |
 
 ## 2. Lo que se lleva a T7, y por qué

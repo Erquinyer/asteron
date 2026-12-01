@@ -20,16 +20,16 @@
 | 6 | **P2** | `programacion.controller.js update` repite a mano las reglas de `validarTurnoInterno`. | Si una regla cambia en un lado y no en el otro, editar una actividad permite lo que crearla prohíbe. | M | `programacion.controller.js` | Gabriel |
 | 7 | **P2** | `pnpm lint` falla: revisa `ios/`, `android/` y `coverage/` (archivos generados) y hay 30 errores en `src/` (variables sin usar, `setState` dentro de `useEffect`, componentes creados dentro del render). El backend no tiene linter. | Ruido que esconde errores reales; los componentes creados en el render se vuelven a montar en cada pintado. | S–M | `frontend/eslint.config.js`, `frontend/src/` | Nixon |
 | 8 | **P2** | Las pruebas unitarias alimentan `pool.query` en orden (`mockResolvedValueOnce`). | Agregar una consulta a un controlador rompe pruebas que no tienen nada que ver. Ya pasó con la bitácora y con los permisos. | M | `backend/tests/` | David |
-| 9 | **P2** | Hay PRs viejos abiertos (#17, #20–#24, #27, #31): pruebas de E2E y de Front que pasan en su rama pero no están en `develop`. | El trabajo hecho no cuenta en `develop` y las ramas se desactualizan. | S | GitHub | Todo el equipo |
-| 10 | **P3** | El costo de mano de obra usa el `valor_hora` **actual** del rol, sin historial. | Si se reactivan los costos (RF-17), los reportes de meses pasados cambian cuando sube el valor hora. | M | `reportes.controller.js`, tabla `roles` | — |
-| 11 | **P3** | El contraste de colores (RNF-14) no se midió con una herramienta automática. | Puede haber textos poco legibles en modo oscuro. | S | Lighthouse de Chrome | Nixon |
-| 12 | **P3** | Un dato extraño en `seed.js`: el turno 50 está ligado a "Pintura y acabados", una fase que no admite turnos. | Confunde en las demostraciones. | S | `backend/scripts/seed.js` | — |
-| 13 | **P3** | Documentos desactualizados: la Propuesta Técnica (HTML Vanilla), la nota "No probado en este equipo" del README sobre Docker, y la hoja *Hitos* habla de Spring Boot y FastAPI como si estuvieran en este repositorio. | Quien lea esos documentos se forma una idea equivocada del sistema. | S | `README.md`, `docs/proyecto/`, `docs/requisitos/` | Gabriel |
+| 9 | **P3** | El costo de mano de obra usa el `valor_hora` **actual** del rol, sin historial. | Si se reactivan los costos (RF-17), los reportes de meses pasados cambian cuando sube el valor hora. | M | `reportes.controller.js`, tabla `roles` | — |
+| 10 | **P3** | El contraste de colores (RNF-14) no se midió con una herramienta automática. | Puede haber textos poco legibles en modo oscuro. | S | Lighthouse de Chrome | Nixon |
+| 11 | **P3** | Un dato extraño en `seed.js`: el turno 50 está ligado a "Pintura y acabados", una fase que no admite turnos. | Confunde en las demostraciones. | S | `backend/scripts/seed.js` | — |
+| 12 | **P3** | Documentos desactualizados: la Propuesta Técnica (HTML Vanilla), la nota "No probado en este equipo" del README sobre Docker, y la hoja *Hitos* habla de Spring Boot y FastAPI como si estuvieran en este repositorio. | Quien lea esos documentos se forma una idea equivocada del sistema. | S | `README.md`, `docs/proyecto/`, `docs/requisitos/` | Gabriel |
 
 **Deuda ya pagada en T6** (para que se vea que la lista se mueve):
 
 | Deuda | Cómo se pagó |
 |---|---|
+| Había 8 PR de pruebas abiertos desde el 17–18 nov y ramas sin PR | El 1 dic se integraron #20, #22, #23 y #31; se cerraron #21 y #27 (ya resueltos por otra vía); las ramas sin PR quedaron archivadas como etiquetas `archivo/*`. Quedan #17 y #24 esperando revisión |
 | Programación tenía 38,8 % de cobertura | 30 pruebas nuevas, sube a 70,3 % (`0fbc23a`) |
 | La cobertura del frontend se reportaba en 97 % y era 3 % | Se mide `src/**` (`aded1ee`, #37) |
 | Recuperar la contraseña respondía 500 en toda base de datos | Tabla `password_reset_tokens` en el esquema y en la migración (`c5a19c7`, #35) |

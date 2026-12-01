@@ -270,6 +270,9 @@ main                   ← rama de producción (código estable y revisado)
 
 **Regla:** nunca trabajes directamente en `main` ni en `develop`. Siempre trabaja en tu rama personal y luego sube los cambios según el flujo indicado abajo.
 
+> **Limpieza del 1 dic 2026:** se borraron las ramas ya integradas y las que llevaban meses sin PR. Nada se perdió: cada una quedó guardada en una etiqueta `archivo/<rama>` (por ejemplo `archivo/nixon/develop`). Para recuperar una: `git fetch --tags && git checkout -b <rama> archivo/<rama>`.
+> Si tu rama personal ya no existe, créala de nuevo desde `develop` actualizado: `git fetch origin && git checkout -b nixon/develop origin/develop && git push -u origin nixon/develop`.
+
 ---
 
 ### Paso 1 — Ubicarse en tu rama
