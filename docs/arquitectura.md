@@ -1,6 +1,6 @@
 # Arquitectura de Asteron
 
-> Actualizado el 1 dic 2026 (cierre de T6). Reemplaza el diagrama de la Propuesta Técnica (`Documentación Asteron/7_Propuesta_Tecnica_Asteron.docx`), que todavía muestra un frontend en HTML/JavaScript Vanilla.
+> Actualizado el 1 dic 2026 (cierre de T6). Reemplaza el diagrama de la Propuesta Técnica ([`proyecto/propuesta-tecnica.md`](proyecto/propuesta-tecnica.md)), que todavía muestra un frontend en HTML/JavaScript Vanilla.
 
 ## 1. Vista general
 

@@ -9,8 +9,8 @@ Datos que sirven para llenarlas, ya registrados en el repositorio:
 | [`docs/matriz-rotacion.md`](../matriz-rotacion.md) | Capa de pruebas de cada integrante por semana, PRs y cobertura semanal |
 | [`docs/retos/`](../retos/) | Hallazgos de las semanas 4 (API) y 6 (BD real) |
 | [`docs/pruebas/reporte-ejecucion.md`](../pruebas/reporte-ejecucion.md) | Defectos con severidad y ciclos de corrección |
-| `Documentos Importantes/METODOLOGIA_DESARROLLO.md` | Qué módulos entregó cada sprint |
-| `Documentación Asteron/5_Daily_Asteron.docx` | Dailies del equipo |
+| [`docs/gestion/metodologia-desarrollo.md`](../gestion/metodologia-desarrollo.md) | Qué módulos entregó cada sprint |
+| [`docs/gestion/daily-scrum.md`](../gestion/daily-scrum.md) | Dailies del equipo |
 | `git log --since=AAAA-MM-DD --until=AAAA-MM-DD --oneline` | Lo que se hizo en las fechas del sprint |
 
 Los sprints 1 a 7 son los de construcción (`METODOLOGIA_DESARROLLO.md`); las retrospectivas de T6 empiezan en el 8.

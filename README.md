@@ -15,7 +15,7 @@ flowchart LR
     API --> SMTP["Correo (Nodemailer)"]
 ```
 
-Detalle en **[`docs/arquitectura.md`](docs/arquitectura.md)**. Cierre de T6: [visión T6 → T7](docs/vision-cierre-t6.md) · [deuda técnica y reflexión de los backends](docs/deuda-tecnica.md) · [retrospectivas](docs/retrospectivas/README.md) · [pruebas](docs/pruebas/README.md).
+Toda la documentación (análisis, gestión, requisitos, pruebas y orden de la sustentación) está en **[`docs/`](docs/README.md)**. Arquitectura en detalle: [`docs/arquitectura.md`](docs/arquitectura.md). Cierre de T6: [visión T6 → T7](docs/vision-cierre-t6.md) · [deuda técnica y reflexión de los backends](docs/deuda-tecnica.md) · [retrospectivas](docs/retrospectivas/README.md) · [pruebas](docs/pruebas/README.md).
 
 ---
 

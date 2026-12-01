@@ -24,7 +24,7 @@
 | 10 | **P3** | El costo de mano de obra usa el `valor_hora` **actual** del rol, sin historial. | Si se reactivan los costos (RF-17), los reportes de meses pasados cambian cuando sube el valor hora. | M | `reportes.controller.js`, tabla `roles` | — |
 | 11 | **P3** | El contraste de colores (RNF-14) no se midió con una herramienta automática. | Puede haber textos poco legibles en modo oscuro. | S | Lighthouse de Chrome | Nixon |
 | 12 | **P3** | Un dato extraño en `seed.js`: el turno 50 está ligado a "Pintura y acabados", una fase que no admite turnos. | Confunde en las demostraciones. | S | `backend/scripts/seed.js` | — |
-| 13 | **P3** | Documentos desactualizados: la Propuesta Técnica (HTML Vanilla), la nota "No probado en este equipo" del README sobre Docker, y la hoja *Hitos* habla de Spring Boot y FastAPI como si estuvieran en este repositorio. | Quien lea esos documentos se forma una idea equivocada del sistema. | S | `README.md`, `Documentos Importantes/` | Gabriel |
+| 13 | **P3** | Documentos desactualizados: la Propuesta Técnica (HTML Vanilla), la nota "No probado en este equipo" del README sobre Docker, y la hoja *Hitos* habla de Spring Boot y FastAPI como si estuvieran en este repositorio. | Quien lea esos documentos se forma una idea equivocada del sistema. | S | `README.md`, `docs/proyecto/`, `docs/requisitos/` | Gabriel |
 
 **Deuda ya pagada en T6** (para que se vea que la lista se mueve):
 

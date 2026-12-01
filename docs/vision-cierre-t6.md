@@ -1,7 +1,7 @@
 # Visión de cierre T6 → T7
 
 > Asteron · Ficha 3228973 · 1 dic 2026 · Equipo: Gabriel Leal (Product Owner), Nixon Alejo (Scrum Master), David Alejo (Desarrollador).
-> Fuente de los números: `Documentos Importantes/ASTERON_Lista_de_Chequeo_Requisitos.xlsx` y [`pruebas/reporte-ejecucion.md`](pruebas/reporte-ejecucion.md).
+> Fuente de los números: [`requisitos/lista-chequeo-requisitos.md`](requisitos/lista-chequeo-requisitos.md) y [`pruebas/reporte-ejecucion.md`](pruebas/reporte-ejecucion.md).
 
 ## 1. Qué queda terminado en T6
 
