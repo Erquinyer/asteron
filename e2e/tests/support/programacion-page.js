@@ -38,8 +38,15 @@ export class ProgramacionPage {
     await expect(this.fase).toHaveAccessibleName(/^Fase del proyecto: Corte/);
   }
 
-  // Grupo desplegable del proyecto en la lista del día (colapsado por defecto)
+  // Grupo desplegable del proyecto. En la vista "Pendientes" (la que abre por
+  // defecto) los grupos vienen abiertos y en la del día cerrados.
   grupoProyecto(proyecto) {
     return this.page.getByRole('button', { name: new RegExp(proyecto.nombre) });
+  }
+
+  async abrirGrupo(proyecto) {
+    const grupo = this.grupoProyecto(proyecto);
+    if ((await grupo.getAttribute('aria-expanded')) !== 'true') await grupo.click();
+    await expect(grupo).toHaveAttribute('aria-expanded', 'true');
   }
 }

@@ -25,7 +25,7 @@ test('debe programar un turno para hoy y mostrarlo en el grupo de su proyecto', 
   await expect(page.getByRole('status').filter({ hasText: 'Actividad programada' })).toBeVisible();
   await expect(programacion.modal).toBeHidden();
   await expect(programacion.grupoProyecto(proyecto)).toContainText('1 turno');
-  await programacion.grupoProyecto(proyecto).click();
+  await programacion.abrirGrupo(proyecto);
   await expect(page.getByText(operario.nombre)).toBeVisible();
 });
 
