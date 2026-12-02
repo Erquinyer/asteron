@@ -182,3 +182,24 @@ describe('getCounts', () => {
     expect(res.json).toHaveBeenCalledWith({ message: 'Error' })
   })
 })
+describe('getStats: programación de hoy', () => {
+  const consultaPlanta = () => pool.query.mock.calls.find(([sql]) => sql.includes('pp.observaciones'))
+
+  it('el operario solo ve sus propias actividades', async () => {
+    prepararBd()
+
+    await getStats({ user: { id: 8, rol: 'Operario' } }, crearRes())
+
+    const [sql, valores] = consultaPlanta()
+    expect(sql).toContain('pp.id_operario = ?')
+    expect(valores).toEqual([8])
+  })
+
+  it('la coordinación de planta ve todas las actividades del día', async () => {
+    prepararBd()
+
+    await getStats({ user: { id: 3, rol: 'Coordinador de Planta' } }, crearRes())
+
+    expect(consultaPlanta()[0]).not.toContain('pp.id_operario = ?')
+  })
+})

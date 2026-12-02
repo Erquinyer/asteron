@@ -10,20 +10,22 @@ const SIN_PERMISO = { message: 'No tienes permiso para realizar esta acción' }
 // Lecturas: basta con tener acceso a uno de los módulos indicados. Varias pantallas
 // consultan catálogos de otros módulos (ej. Programación lista usuarios y maquinaria),
 // por eso se acepta una lista.
+export const tieneModulo = async (rol, modulos) => {
+  if (rol === ADMIN) return true
+  const [[permiso]] = await pool.query(
+    `SELECT 1 AS permitido
+     FROM roles_permisos rp
+     JOIN roles    r ON r.id_rol     = rp.id_rol
+     JOIN permisos p ON p.id_permiso = rp.id_permiso
+     WHERE r.nombre = ? AND p.nombre IN (?)
+     LIMIT 1`,
+    [rol, [].concat(modulos)])
+  return Boolean(permiso)
+}
+
 export const requireModulo = (modulos) => async (req, res, next) => {
-  if (req.user?.rol === ADMIN) return next()
-
   try {
-    const [[permiso]] = await pool.query(
-      `SELECT 1 AS permitido
-       FROM roles_permisos rp
-       JOIN roles    r ON r.id_rol     = rp.id_rol
-       JOIN permisos p ON p.id_permiso = rp.id_permiso
-       WHERE r.nombre = ? AND p.nombre IN (?)
-       LIMIT 1`,
-      [req.user?.rol, [].concat(modulos)])
-
-    if (!permiso) return res.status(403).json(SIN_PERMISO)
+    if (!await tieneModulo(req.user?.rol, modulos)) return res.status(403).json(SIN_PERMISO)
     next()
   } catch (err) {
     console.error('[requireModulo]', err)

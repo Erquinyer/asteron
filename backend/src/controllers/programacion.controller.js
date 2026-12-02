@@ -3,6 +3,8 @@ import pool from '../config/db.js'
 import { esFechaPasada, hoyISO, fechaColumnaISO } from '../utils/dates.js'
 import { ErrorApp, responderError } from '../utils/errores.js'
 import { columnasEquipos } from '../utils/equiposActividad.js'
+import { veTodaLaPlanta } from '../middlewares/requirePlantScheduler.js'
+import { tieneModulo } from '../middlewares/requireModulo.js'
 import {
   leerFilas, cargarContexto, resolverFila, valoresParaMostrar, COLUMNAS_PLANTILLA,
   crearRegistroSimulado, estaOcupadoSimulado, marcarOcupadoSimulado,
@@ -73,7 +75,7 @@ export const getAll = async (req, res) => {
   // y sin fechas devuelve todos los turnos de ese proyecto (Programación lo usa
   // para saber a qué día saltar al llegar desde ProyectoDetalle.jsx). Con
   // ?pendientes=1 y sin fechas, todos los turnos programados o en curso (vista
-  // "Pendientes", la de entrada a Programación).
+  // "Pendientes", la de entrada a Programación). El operario solo recibe las suyas.
   const hoy = hoyISO()
   const { proyecto } = req.query
   const pendientes = req.query.pendientes === '1'
@@ -90,6 +92,10 @@ export const getAll = async (req, res) => {
   if (proyecto) {
     condiciones.push('pp.id_proyecto = ?')
     valores.push(Number(proyecto))
+  }
+  if (!veTodaLaPlanta(req)) {
+    condiciones.push('pp.id_operario = ?')
+    valores.push(req.user?.id ?? null)
   }
   try {
     const [rows] = await pool.query(`
@@ -119,18 +125,20 @@ export const getAll = async (req, res) => {
 
 // GET /fase/:idFase — actividades (turnos) vinculadas a una fase concreta de un
 // proyecto. Se usa en ProyectoDetalle para ver el detalle sin salir del módulo.
+// Quien sigue proyectos ve todas las de la fase; el operario, solo las suyas.
 export const getByFase = async (req, res) => {
   try {
+    const soloPropias = !veTodaLaPlanta(req) && !await tieneModulo(req.user?.rol, 'proyectos')
     const [rows] = await pool.query(`
       SELECT pp.id_programacion, pp.fecha, pp.estado, pp.porcentaje_avance,
              pp.tiempo_estimado, pp.tiempo_real, pp.observaciones,
              u.nombre AS operario,${columnasEquipos()}
       FROM programacion_planta pp
       LEFT JOIN usuarios   u ON pp.id_operario = u.id_usuario
-      WHERE pp.id_fase_proyecto = ?
+      WHERE pp.id_fase_proyecto = ?${soloPropias ? ' AND pp.id_operario = ?' : ''}
       ORDER BY pp.fecha DESC,
                FIELD(pp.estado,'en_proceso','programado','completado','cancelado')`,
-      [req.params.idFase])
+      soloPropias ? [req.params.idFase, req.user?.id ?? null] : [req.params.idFase])
     res.json(rows)
   } catch (err) {
     responderError(res, err, 'programacion.getByFase', 'Error al obtener actividades de la fase')
@@ -638,7 +646,10 @@ export const updateEstado = async (req, res) => {
 export const getEquipos = async (req, res) => {
   try {
     const [[prog]] = await actividadConFase(pool, req.params.id)
-    if (!prog) return res.status(404).json({ message: 'Registro no encontrado' })
+    // La actividad de otro operario se responde como inexistente
+    if (!prog || (!veTodaLaPlanta(req) && prog.id_operario !== req.user?.id)) {
+      return res.status(404).json({ message: 'Registro no encontrado' })
+    }
     const regla = reglaEquipo(prog.id_fase_proyecto ? prog : null)
     const [maquinas] = await pool.query(
       `SELECT m.id_maquina, m.codigo, m.nombre, m.categoria, m.estado, m.ubicacion,
@@ -725,13 +736,16 @@ export const corregirTiempos = async (req, res) => {
 }
 
 export const getCorrecciones = async (req, res) => {
+  const soloPropias = !veTodaLaPlanta(req)
   try {
     const [rows] = await pool.query(
       `SELECT c.*, u.nombre AS corregido_por_nombre
        FROM correcciones_tiempo c
        LEFT JOIN usuarios u ON u.id_usuario = c.corregido_por
+       ${soloPropias ? 'JOIN programacion_planta pp ON pp.id_programacion = c.id_programacion AND pp.id_operario = ?' : ''}
        WHERE c.id_programacion = ?
-       ORDER BY c.corregido_en DESC`, [req.params.id])
+       ORDER BY c.corregido_en DESC`,
+      soloPropias ? [req.user?.id ?? null, req.params.id] : [req.params.id])
     res.json(rows)
   } catch (err) {
     responderError(res, err, 'programacion.getCorrecciones', 'Error al obtener las correcciones')
