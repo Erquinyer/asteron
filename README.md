@@ -172,7 +172,7 @@ DB_USER=root
 DB_PASSWORD=        ← pon tu contraseña de MySQL (vacío si no tiene)
 DB_NAME=asteron
 
-JWT_SECRET=asteron_super_secret_2026
+JWT_SECRET=          ← déjalo como viene en .env.example (128 caracteres hexadecimales)
 JWT_EXPIRES_IN=8h
 
 FRONTEND_URL=http://localhost:5173
@@ -180,6 +180,8 @@ FRONTEND_URL=http://localhost:5173
 EMAIL_USER=         ← opcional
 EMAIL_PASS=         ← opcional
 ```
+
+> **`JWT_SECRET` debe ser de 64 bytes en hexadecimal (128 caracteres 0-9 a-f).** Si tu `.env` todavía tiene el valor viejo (`asteron_super_secret_2026`), el backend no arranca y te lo indica. Cópialo de nuevo desde `.env.example` o genera uno propio con `pnpm generar-secreto` desde `backend/`. El token de sesión viaja cifrado (AES-256-GCM) en hexadecimal: ver `backend/src/utils/token.js`.
 
 ### 3.2 — Instalar dependencias del backend
 
@@ -466,7 +468,7 @@ Para un servidor en la nube (VPS con Ubuntu, por ejemplo Hetzner, DigitalOcean o
 ```bash
 git clone https://github.com/Erquinyer/asteron.git && cd asteron
 cp .env.produccion.example .env.produccion
-nano .env.produccion          # DOMINIO, CORREO_ACME, contraseñas y JWT_SECRET (openssl rand -hex 32)
+nano .env.produccion          # DOMINIO, CORREO_ACME, contraseñas y JWT_SECRET (cd backend && pnpm generar-secreto)
 
 # Atajo: todos los comandos de producción llevan el archivo y las variables
 # (agrégalo a ~/.bashrc para no repetirlo en cada sesión)
@@ -498,7 +500,7 @@ dc exec backend pnpm migrar
 | Tráfico sin cifrar | HTTPS obligatorio con certificado renovado solo (Caddy) y HSTS |
 | Base de datos expuesta | MySQL sin puertos publicados; el backend usa un usuario propio, no `root` |
 | Adivinar contraseñas | 10 intentos fallidos de login cada 15 min por IP; 5 solicitudes de recuperación por hora |
-| Secreto JWT débil | El backend no arranca en producción con un `JWT_SECRET` corto o el de ejemplo |
+| Secreto JWT débil | El backend no arranca si `JWT_SECRET` no es de 64 bytes en hexadecimal, ni en producción con el de ejemplo |
 | Borrar los datos reales | `seed.js` se niega a correr con `NODE_ENV=production` |
 | Fechas corridas un día | Contenedores en la zona horaria `America/Bogota` |
 | Inyección de scripts (XSS) | Política de seguridad de contenido (CSP) que solo permite recursos del propio dominio |

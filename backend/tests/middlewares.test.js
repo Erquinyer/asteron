@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken'
+import { firmarToken } from '../src/utils/token.js'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { verifyToken } from '../src/middlewares/auth.middleware.js'
 import { requireAdmin } from '../src/middlewares/requireAdmin.js'
@@ -77,7 +78,7 @@ describe('verifyToken', () => {
 
   it('debe aceptar un token válido y dejar los datos del usuario en req.user', () => {
     // Arrange
-    const token = jwt.sign({ id: 1, rol: 'Gerente General' }, secreto)
+    const token = firmarToken({ id: 1, rol: 'Gerente General' }, {}, secreto)
     const req = { headers: { authorization: `Bearer ${token}` } }
     const res = crearRes()
     const next = vi.fn()
@@ -105,8 +106,8 @@ describe('verifyToken', () => {
     expect(res.json).toHaveBeenCalledWith({ message: 'Acceso denegado: token requerido' })
   })
 
-  it('debe responder 401 cuando el token está firmado con otro secreto', () => {
-    const token = jwt.sign({ id: 1 }, 'otro-secreto')
+  it('debe responder 401 cuando el token está cifrado con otro secreto', () => {
+    const token = firmarToken({ id: 1 }, {}, 'otro-secreto')
     const req = { headers: { authorization: `Bearer ${token}` } }
     const res = crearRes()
 
@@ -117,12 +118,24 @@ describe('verifyToken', () => {
   })
 
   it('debe responder 401 cuando el token ya expiró', () => {
-    const token = jwt.sign({ id: 1, exp: Math.floor(Date.now() / 1000) - 60 }, secreto)
+    const token = firmarToken({ id: 1 }, { expiresIn: -60 }, secreto)
     const req = { headers: { authorization: `Bearer ${token}` } }
     const res = crearRes()
 
     verifyToken(req, res, vi.fn())
 
+    expect(res.status).toHaveBeenCalledWith(401)
+  })
+
+  it('debe responder 401 a un JWT firmado con el secreto correcto pero sin cifrar', () => {
+    const token = jwt.sign({ id: 1, rol: 'Gerente General' }, secreto)
+    const req = { headers: { authorization: `Bearer ${token}` } }
+    const res = crearRes()
+    const next = vi.fn()
+
+    verifyToken(req, res, next)
+
+    expect(next).not.toHaveBeenCalled()
     expect(res.status).toHaveBeenCalledWith(401)
   })
 })

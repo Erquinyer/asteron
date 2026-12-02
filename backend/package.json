@@ -16,6 +16,7 @@
     "inicializar": "node scripts/inicializar.js",
     "prueba-carga": "node scripts/pruebaCarga.js",
     "verificar-openapi": "node scripts/verificarOpenapi.js",
+    "generar-secreto": "node -e \"console.log(require('crypto').randomBytes(64).toString('hex'))\"",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

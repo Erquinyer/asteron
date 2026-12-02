@@ -49,7 +49,8 @@ export default defineConfig({
         DB_USER: 'root',
         DB_PASSWORD: 'asteron_test',
         DB_NAME: 'asteron',
-        JWT_SECRET: 'secreto-e2e',
+        // 64 bytes en hexadecimal, como exige server.js (solo para la BD de pruebas)
+        JWT_SECRET: '906b7660cca6948d0a234a1c6a13e7cb1aa0927848711a409b0ba8c74b5833321198c07ef43204d270f8f362c65b0acbd3b31f41196d2885ab7798729eb40334',
         FRONTEND_URL: `http://localhost:${FRONT_PORT}`,
         // El límite de intentos de login (limites.js) no aplica a la suite E2E
         LIMITE_LOGIN: '1000',
