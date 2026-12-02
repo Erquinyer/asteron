@@ -7,7 +7,8 @@
 | **Módulo** | Programación de planta |
 | **Depende de** | [SC-01](equipo-al-iniciar.md): el operario elige el equipo al iniciar |
 | **Requisitos afectados** | RF-14, RF-20, RNF-12, RNF-17 |
-| **Estado** | Implementado en la rama `gabriel/varias-herramientas` |
+| **Estado** | Implementado (PR #55 y #56) |
+| **Jira** | [SCRUM-39](https://asteron-macromet.atlassian.net/browse/SCRUM-39) |
 
 ## 1. Qué se pide
 

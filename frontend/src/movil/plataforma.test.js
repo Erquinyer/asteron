@@ -10,10 +10,11 @@ describe('plataforma móvil', () => {
     expect(usaInterfazMovil('Operario', { nativa: true, activa: false })).toBe(false)
   })
 
-  it('mientras la interfaz no esté activa, todos inician en el dashboard (entrega 2)', () => {
-    expect(usaInterfazMovil('Operario')).toBe(false)
+  it('en el navegador todos inician en el dashboard; en la app, el operario en Hoy', () => {
+    expect(usaInterfazMovil('Operario')).toBe(false) // jsdom no es la app nativa
     expect(rutaInicio('Operario')).toBe('/dashboard')
     expect(rutaInicio('Operario', { nativa: true, activa: true })).toBe('/m/hoy')
+    expect(rutaInicio('Gerente General', { nativa: true, activa: true })).toBe('/dashboard')
   })
 
   it('manda al login de la app solo si se venía de /m', () => {

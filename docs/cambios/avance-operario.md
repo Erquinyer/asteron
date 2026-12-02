@@ -7,7 +7,8 @@
 | **Módulo** | Programación de planta |
 | **Depende de** | [SC-01](equipo-al-iniciar.md) (el operario inicia y completa las suyas) y [SC-03](operario-solo-sus-actividades.md) (solo ve las suyas) |
 | **Requisitos afectados** | RF-14, RF-04, RNF-04; historia HU-19 |
-| **Estado** | Implementado en la rama `gabriel/avance-operario` |
+| **Estado** | Implementado (PR #63 y #64) |
+| **Jira** | [SCRUM-41](https://asteron-macromet.atlassian.net/browse/SCRUM-41) |
 
 ## 1. Qué se encontró
 

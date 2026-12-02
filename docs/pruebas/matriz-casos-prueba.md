@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (30 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (31 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -78,6 +78,7 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-28 | "Programación de hoy" del Dashboard por operario (SC-03) | Unitario (backend) | Positivo | Operario id 8; Coordinador de Planta | `getStats` — `backend/tests/dashboard.controller.test.js` (2 pruebas) | El operario recibe solo las suyas; la coordinación, todas las del día | Como se espera | ✅ Pasa |
 | CP-UNIT-29 | El operario ajusta el avance de sus actividades (SC-04) | API (Supertest) | Positivo y negativo | Operario id 5; actividad propia, ajena, inexistente y programada; coordinación sin `editar` | `PATCH /api/programacion/:id/avance` — `backend/tests/api/programacion.test.js` (5 pruebas) | 200 en la suya en curso; 403 en la de otro sin tocar el avance; 404; 400 si no está en curso; la coordinación sigue necesitando `editar` | Como se espera | ✅ Pasa |
 | CP-UNIT-30 | Base de la interfaz móvil (fase 1, entrega 2) | Componente (frontend) | Positivo y negativo | Operario; Ejecutivo Comercial; sin señal | `src/movil/*.test.jsx` (19 pruebas): login que recuerda el correo, pestañas con contador de alertas, aviso sin conexión, pantalla "versión web", alertas por severidad, cambio de contraseña, tema oscuro, cerrar sesión | Cada pantalla responde por rol y nombre accesible; el rol sin app no ve pestañas; sin señal aparece el aviso | Como se espera | ✅ Pasa |
+| CP-UNIT-31 | Pantalla Hoy del operario (fase 1, entrega 3) | Componente (frontend) | Positivo y negativo | En curso, programadas de hoy, atrasada; sin señal | `src/movil/HoyOperario.test.jsx` (9 pruebas) y `formato.test.js` | En curso arriba con cronómetro y herramientas; iniciar sin preguntar si la fase no usa equipo; con herramientas en Corte; avance; foto; completar antes de subir fotos (y sin fotos si falla); sin señal todo bloqueado | Como se espera | ✅ Pasa |
 | CP-INT-06 | Migración y flujo con MySQL real (SC-02) | Integración (manual) | Positivo | Base de desarrollo | `migrate_equipos_actividad.js` dos veces; operario inicia con taladro + tronzadora; otro intenta el taladro | Copia 3 equipos y quita la columna; 2.ª vez no hace nada; 200 con dos herramientas; 409 al segundo operario | Como se espera (1 dic 2026) | ✅ Pasa |
 
 ## 3. Integración con MySQL real (5 casos)
@@ -92,7 +93,7 @@ Datos: contenedor `mysql-test` desechable (puerto 3308). Pasos: `docker compose 
 | CP-INT-04 | Nombre de más de 120 caracteres | Integración | Negativo | 400, no 500 | — | ⏸ Ídem |
 | CP-INT-05 | Datos inválidos no dejan registros a medias | Integración | Negativo | No inserta nada | — | ⏸ Ídem |
 
-## 4. End-to-end — Playwright (3 casos)
+## 4. End-to-end — Playwright (4 casos)
 
 Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=5174 E2E_API_URL=http://localhost:3001/api pnpm test`.
 
@@ -101,6 +102,7 @@ Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=51
 | CP-E2E-01 | Login exitoso | E2E | Positivo | Abrir `/login`, escribir correo y contraseña, clic en "Iniciar sesión" | Llega a `/dashboard` y saluda al usuario | Dashboard con el saludo (859 ms) | ✅ Pasa |
 | CP-E2E-02 | Crear un cliente y verlo en la lista | E2E | Positivo | Login → aceptar la política de datos si aparece → Clientes → "Nuevo cliente" → nombre único → "Crear cliente" → buscarlo | El cliente aparece en la lista | Aparece (BD nueva y BD con política aceptada) | ✅ Pasa (tras corregir DEF-05 y DEF-06) |
 | CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte (el formulario no pide equipo) → la fila dice "La elige el operario" → Iniciar → "¿Qué herramientas vas a usar?" → buscar por código → marcar la tronzadora → "Iniciar actividad (1)" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
+| CP-E2E-04 | El operario trabaja desde la app (fase 1) | E2E | Positivo | Pantalla 390×844 → `/m/login` con un operario nuevo → autorizar la política → "Iniciar Corte" → buscar la herramienta por código y marcarla → avance 40 % → "Completar actividad" | Queda en curso con la herramienta, guarda el avance y al completar no quedan actividades para hoy | Pasa en el CI (job `test-e2e`, PR #67, 2,0 s) | ✅ Pasa |
 
 ## 5. Manual (1 caso)
 

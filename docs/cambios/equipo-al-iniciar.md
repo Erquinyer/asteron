@@ -7,6 +7,7 @@
 | **Módulo** | Programación de planta |
 | **Requisitos afectados** | RF-20, RF-14, RF-15, RF-04, RNF-04, RNF-12 |
 | **Estado** | Implementado (PR #51 y #52). **Revisión 2** (1 dic 2026, rama `gabriel/equipo-solo-operario`): la coordinación ya no asigna ni sugiere equipo |
+| **Jira** | [SCRUM-38](https://asteron-macromet.atlassian.net/browse/SCRUM-38) |
 
 ## 1. Qué se pide
 
