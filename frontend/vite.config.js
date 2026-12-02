@@ -30,11 +30,13 @@ export default defineConfig({
       // lines 11,9% · statements 10,9% · functions 7,5% · branches 8%.
       // Sube con la base de la interfaz móvil (src/movil, entrega 2 de la fase 1):
       // lines 17,5% · statements 16,3% · functions 12,9% · branches 11,4%.
+      // Sube con la pantalla Hoy del operario (entrega 3):
+      // lines 21,7% · statements 20,5% · functions 17,3% · branches 15%.
       thresholds: {
-        lines: 17,
-        functions: 12,
-        branches: 11,
-        statements: 16,
+        lines: 21,
+        functions: 17,
+        branches: 15,
+        statements: 20,
       },
     },
   },

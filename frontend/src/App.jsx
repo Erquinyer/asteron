@@ -31,7 +31,7 @@ import LayoutMovil     from './movil/LayoutMovil'
 import LoginMovil      from './movil/LoginMovil'
 import AlertasMovil    from './movil/AlertasMovil'
 import PerfilMovil     from './movil/PerfilMovil'
-import HoyProximamente from './movil/HoyProximamente'
+import HoyOperario     from './movil/HoyOperario'
 import { esAppNativa, INTERFAZ_MOVIL_ACTIVA } from './movil/plataforma'
 
 function App() {
@@ -67,7 +67,7 @@ function App() {
           {/* Interfaz móvil: pestañas propias, sin el menú lateral de la web */}
           <Route path="/m" element={<LayoutMovil />}>
             <Route index          element={<Navigate to="/m/hoy" replace />} />
-            <Route path="hoy"     element={<HoyProximamente />} />
+            <Route path="hoy"     element={<HoyOperario />} />
             <Route path="alertas" element={<AlertasMovil />} />
             <Route path="perfil"  element={<PerfilMovil />} />
           </Route>

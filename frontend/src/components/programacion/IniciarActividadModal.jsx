@@ -1,16 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Play, Search, Wrench, X } from 'lucide-react'
-import { getEquiposTurno } from '../../api/programacion.service'
 import Spinner from '../ui/Spinner'
-
-const CATEGORIAS = {
-  maquinaria_pesada:     'Maquinaria pesada',
-  equipo_mig:            'Soldadura MIG',
-  herramienta_electrica: 'Herramienta eléctrica',
-}
-const TODAS = 'todas'
-
-const normalizar = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+import { CATEGORIAS, TODAS, useSeleccionHerramientas } from './useSeleccionHerramientas'
 
 // Al iniciar una actividad, el operario elige las herramientas que va a usar
 // (pueden ser varias, SC-02). La lista sale de GET /programacion/:id/equipos; se
@@ -18,56 +9,11 @@ const normalizar = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace
 // exige una categoría, al menos una de las elegidas debe ser de ella. El servidor
 // vuelve a validar al guardar (otra persona pudo tomar un equipo mientras tanto).
 export default function IniciarActividadModal({ item, onConfirmar, onClose }) {
-  const [datos,       setDatos]       = useState(null)
-  const [error,       setError]       = useState(null)
-  const [elegidos,    setElegidos]    = useState([])
-  const [busqueda,    setBusqueda]    = useState('')
-  const [categoria,   setCategoria]   = useState(TODAS)
-  const [verTodas,    setVerTodas]    = useState(false)
+  const {
+    datos, error, elegidos, alternar, busqueda, setBusqueda, categoria, setCategoria,
+    verTodas, setVerTodas, porId, maximo, visibles, conteoPorCategoria, falta,
+  } = useSeleccionHerramientas(item)
   const [enviando,    setEnviando]    = useState(false)
-
-  useEffect(() => {
-    let vigente = true
-    getEquiposTurno(item.id_programacion)
-      .then(({ data }) => {
-        if (!vigente) return
-        setDatos(data)
-        setCategoria(data.categoria || TODAS)
-        const disponibles = new Set(data.equipos.filter(e => e.disponible).map(e => e.id_maquina))
-        setElegidos((data.seleccionados || []).filter(id => disponibles.has(id)))
-      })
-      .catch(err => { if (vigente) setError(err.response?.data?.message || 'No se pudieron cargar las herramientas') })
-    return () => { vigente = false }
-  }, [item.id_programacion])
-
-  const porId = useMemo(() => new Map((datos?.equipos || []).map(e => [e.id_maquina, e])), [datos])
-  const maximo = datos?.maximo ?? 10
-
-  const visibles = useMemo(() => {
-    if (!datos) return []
-    const q = normalizar(busqueda.trim())
-    return datos.equipos.filter(e =>
-      (verTodas || e.disponible || elegidos.includes(e.id_maquina))
-      && (categoria === TODAS || e.categoria === categoria)
-      && (!q || [e.nombre, e.codigo, e.ubicacion].some(v => normalizar(v).includes(q))))
-  }, [datos, busqueda, categoria, verTodas, elegidos])
-
-  const conteoPorCategoria = useMemo(() => {
-    const conteo = {}
-    for (const e of datos?.equipos || []) if (e.disponible) conteo[e.categoria] = (conteo[e.categoria] || 0) + 1
-    return conteo
-  }, [datos])
-
-  const alternar = (id) => setElegidos(actual =>
-    actual.includes(id) ? actual.filter(x => x !== id) : actual.length >= maximo ? actual : [...actual, id])
-
-  // Qué falta para poder iniciar (null = se puede)
-  const falta = !datos ? 'cargando'
-    : datos.requerido && elegidos.length === 0 ? 'Elige al menos una herramienta.'
-    : datos.categoria && !elegidos.some(id => porId.get(id)?.categoria === datos.categoria)
-      && (datos.requerido || elegidos.length > 0)
-      ? `Esta fase necesita al menos una de ${CATEGORIAS[datos.categoria] || datos.categoria}.`
-    : null
 
   const confirmar = async (e) => {
     e.preventDefault()

@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { aceptarPoliticaDatos } from '../api/perfil.service'
 import { getUser, login, logout } from '../utils/auth'
 import { ContenidoPolitica } from '../pages/PoliticaDatos'
+import { rutaLogin } from '../movil/plataforma'
 
 // Autorización previa del tratamiento de datos (Ley 1581 de 2012, art. 9).
 // Se muestra al iniciar sesión mientras el usuario no haya aceptado la versión vigente;
 // sin autorización no se puede usar el sistema, así que "No acepto" cierra la sesión.
 export default function PoliticaDatosModal({ onAceptada }) {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [acepto, setAcepto]   = useState(false)
   const [saving, setSaving]   = useState(false)
 
@@ -29,7 +31,7 @@ export default function PoliticaDatosModal({ onAceptada }) {
 
   const handleRechazar = () => {
     logout()
-    navigate('/login', { replace: true })
+    navigate(rutaLogin(pathname), { replace: true }) // en la app, su propio login
   }
 
   return (

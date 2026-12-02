@@ -7,7 +7,8 @@
 | **Módulo** | Programación de planta (y la tarjeta "Programación de hoy" del Dashboard) |
 | **Depende de** | [SC-01](equipo-al-iniciar.md) y [SC-02](varias-herramientas.md) |
 | **Requisitos afectados** | RF-14, RNF-12 (seguridad: mínimo privilegio) |
-| **Estado** | Implementado en la rama `gabriel/operario-solo-suyas` |
+| **Estado** | Implementado (PR #59 y #60; documentación #61 y #62) |
+| **Jira** | [SCRUM-40](https://asteron-macromet.atlassian.net/browse/SCRUM-40) |
 
 ## 1. Qué se encontró
 

@@ -4,9 +4,7 @@ import toast from 'react-hot-toast'
 import { subirEvidencia } from '../../api/evidencias.service'
 import SearchableSelect from '../ui/SearchableSelect'
 
-// Mismas reglas que el backend (utils/evidencias.js): aquí solo para avisar antes de subir
-const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp']
-const TAMANO_MAXIMO_MB = 5
+import { TIPOS_PERMITIDOS, TAMANO_MAXIMO_MB, problemaFoto } from '../../utils/fotos'
 
 /**
  * Adjuntar una foto al proyecto.
@@ -28,14 +26,8 @@ export default function SubirFotoModal({ idProyecto, idProgramacion, fases = [],
   const elegirArchivo = (file) => {
     setError('')
     if (!file) return
-    if (!TIPOS_PERMITIDOS.includes(file.type)) {
-      setError('Solo se permiten imágenes JPG, PNG o WEBP')
-      return
-    }
-    if (file.size > TAMANO_MAXIMO_MB * 1024 * 1024) {
-      setError(`La foto supera el tamaño máximo permitido (${TAMANO_MAXIMO_MB} MB)`)
-      return
-    }
+    const problema = problemaFoto(file)
+    if (problema) { setError(problema); return }
     setArchivo(file)
     setPreview(URL.createObjectURL(file))
   }

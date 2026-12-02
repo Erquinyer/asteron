@@ -75,7 +75,9 @@ frontend/
     utils/auth.js  ← localStorage session helpers
     movil/         ← mobile UI for the Capacitor app (docs/proyecto/app-movil-analisis.md): own routes /m/login and /m/*,
                       LayoutMovil (bottom tabs), estilos.js (web tokens, 56px touch targets); plataforma.js decides who
-                      gets it (ROLES_APP_MOVIL, native only, gated by INTERFAZ_MOVIL_ACTIVA until the operario's Hoy screen exists)
+                      gets it (ROLES_APP_MOVIL, native only, master switch INTERFAZ_MOVIL_ACTIVA — now true);
+                      HoyOperario is the operario's home. Tool selection logic is shared with the web modal through
+                      components/programacion/useSeleccionHerramientas.js (also exports preguntaEquipo) — change it there, not twice
 ```
 
 ## Architecture

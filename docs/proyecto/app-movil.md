@@ -272,3 +272,4 @@ Y en el navegador del celular abre `http://IP_DEL_MAC:5173`.
 | 2026-09-23 | Guía para generar instaladores (`.apk` en Android y opciones en iPhone). |
 | 2026-12-02 | Análisis de alcance y diseño de la nueva interfaz móvil: [`app-movil-analisis.md`](app-movil-analisis.md) (pantallas de referencia en `img/movil/`). |
 | 2026-12-02 | Base de la interfaz móvil en `frontend/src/movil/` (entrega 2 de la fase 1). Desactivada en la app nativa hasta la entrega 3 (`INTERFAZ_MOVIL_ACTIVA`); se prueba en `/m/login`. |
+| 2026-12-02 | Pantalla Hoy del operario (entrega 3) y **activación de la interfaz móvil**: en la app, el operario entra a sus actividades. Para verla en el celular: `pnpm build` y `npx cap sync` (sección 6.3). |

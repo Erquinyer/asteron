@@ -16,6 +16,7 @@ import FieldFilter from '../components/ui/FieldFilter'
 import TurnoModal    from '../components/programacion/TurnoModal'
 import ImportarModal from '../components/programacion/ImportarModal'
 import IniciarActividadModal from '../components/programacion/IniciarActividadModal'
+import { preguntaEquipo } from '../components/programacion/useSeleccionHerramientas'
 import toast      from 'react-hot-toast'
 import { clicConTeclado } from '../utils/teclado'
 
@@ -24,8 +25,6 @@ import { clicConTeclado } from '../utils/teclado'
 const puedeOperar = (item) =>
   canManagePlanta() || (item.id_operario != null && item.id_operario === getUser()?.id_usuario)
 
-// Si la fase usa equipo (o la actividad no tiene fase), al iniciar se pregunta cuál
-const preguntaEquipo = (item) => !item.id_fase_proyecto || item.categoria_equipo != null
 
 // ── Helpers de fecha ──────────────────────────────────────────────────────────
 // Componentes locales, no toISOString(): esa convierte a UTC y en zonas
