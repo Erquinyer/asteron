@@ -70,6 +70,12 @@ const ARCHIVO_IMPORTACION = {
 }
 
 // Foto de evidencia (JPG, PNG o WEBP, máx. 5 MB)
+// Acción que la app móvil guardó sin conexión y envía después (SC-05)
+const SIN_CONEXION = {
+  id_accion: { type: 'string', format: 'uuid', description: 'SC-05: identificador que la app le pone a cada acción guardada sin conexión. Si llega repetido, no se aplica dos veces (responde con lo que ya se aplicó y `repetida: true`)' },
+  hora_dispositivo: { type: 'string', format: 'date-time', description: 'SC-05: hora en que el operario tocó el botón. Se usa si no está en el futuro (tolerancia 2 min), no tiene más de 12 h, no es anterior al día programado, el fin es posterior al inicio y no se cruza con otra actividad; si no, se usa la hora de llegada y se anota el motivo. Requiere id_accion' },
+}
+
 const FOTO_EVIDENCIA = {
   content: {
     'multipart/form-data': {
@@ -82,6 +88,7 @@ const FOTO_EVIDENCIA = {
           id_fase_proyecto: { type: 'integer', description: 'Opcional; si se envía la actividad y no la fase, se toma la de la actividad' },
           id_programacion: { type: 'integer', description: 'Opcional: actividad (turno) del proyecto' },
           descripcion: { type: 'string', maxLength: 255, example: 'Soldadura terminada del exhibidor' },
+          ...SIN_CONEXION,
         },
       },
     },
@@ -566,11 +573,13 @@ const paths = {
           tiempo_real: { type: 'integer', description: 'Minutos; solo se usa si el turno nunca se inició' },
           id_maquinas: { type: 'array', items: { type: 'integer' }, maxItems: 10, description: 'Al iniciar (en_proceso): herramientas que elige el operario (una o varias). Si la fase exige una categoría, al menos una debe ser de ella' },
           id_maquina: { type: 'integer', nullable: true, description: 'Compatibilidad: una sola herramienta (usar id_maquinas)' },
+          ...SIN_CONEXION,
         },
       },
       description: 'El servidor fija hora_inicio y hora_fin y calcula tiempo_real. Al iniciar, si la fase exige equipo hay que elegir uno '
         + '(una o varias; al menos una de su categoría, todas usables y libres; se bloquean en una transacción). La coordinación de planta puede cualquier cambio; '
-        + 'el operario asignado solo iniciar una actividad programada o completar una en curso, y solo las suyas.',
+        + 'el operario asignado solo iniciar una actividad programada o completar una en curso, y solo las suyas. '
+        + 'Sin conexión (SC-05), iniciar y completar pueden traer id_accion y hora_dispositivo: la respuesta incluye `sincronizacion` con la hora aplicada.',
     }),
   },
   '/programacion/{id}/equipos': {
@@ -603,7 +612,7 @@ const paths = {
   '/programacion/{id}/avance': {
     patch: op('Programación', 'Ajustar el avance de un turno en proceso', {
       params: [pathId()], errores: [400, 404],
-      body: { type: 'object', required: ['porcentaje_avance'], properties: { porcentaje_avance: { type: 'integer', minimum: 0, maximum: 99 } } },
+      body: { type: 'object', required: ['porcentaje_avance'], properties: { porcentaje_avance: { type: 'integer', minimum: 0, maximum: 99 }, ...SIN_CONEXION } },
       description: 'Coordinación de planta con la acción `editar`, o el operario asignado solo en sus propias actividades (SC-04; 403 si es de otro). El 100 % se reserva para completar.',
     }),
   },
@@ -625,6 +634,12 @@ const paths = {
   '/programacion/{id}/correcciones': {
     get: op('Programación', 'Historial de correcciones de tiempo de un turno', {
       params: [pathId()], respuesta: lista('Registro'),
+    }),
+  },
+  '/programacion/{id}/sincronizaciones': {
+    get: op('Programación', 'Acciones de un turno registradas sin conexión (SC-05)', {
+      params: [pathId()], respuesta: lista('Registro'),
+      description: 'Hora del celular, hora aplicada y, si se ajustó, el motivo. El operario solo ve las de sus actividades.',
     }),
   },
 
@@ -743,7 +758,8 @@ const paths = {
     post: op('Evidencias', 'Adjuntar una foto a un proyecto, fase o actividad', {
       body: FOTO_EVIDENCIA, multipart: true, ok: 201, respuesta: ref('Evidencia'), errores: [400, 404, 413],
       description: 'JPG, PNG o WEBP de máximo 5 MB (se valida el contenido, no la extensión). Pueden adjuntar: '
-        + 'quien tiene "editar" en Proyectos o Programación, el operario de la actividad y la persona asignada a la fase.',
+        + 'quien tiene "editar" en Proyectos o Programación, el operario de la actividad y la persona asignada a la fase. '
+        + 'Una foto tomada sin conexión (SC-05) trae id_accion y hora_dispositivo y debe indicar su actividad.',
     }),
   },
   '/evidencias/{id}/archivo': {
