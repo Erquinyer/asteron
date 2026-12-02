@@ -10,15 +10,15 @@ import { ProgramacionPage } from './support/programacion-page.js';
 
 test('debe programar un turno para hoy y mostrarlo en el grupo de su proyecto', async ({ page, api }) => {
   // Arrange — operario, máquina y proyecto nuevos, creados por API
-  const { operario, maquina, proyecto } = await crearEscenarioTurno(api);
+  const { operario, proyecto } = await crearEscenarioTurno(api);
   const programacion = new ProgramacionPage(page);
   await programacion.goto();
   await programacion.abrirNuevaActividad();
 
-  // Act
+  // Act — la coordinación no elige equipo: lo hará el operario al iniciar
   await programacion.elegirProyectoYFase(proyecto);
   await programacion.operario.selectOption({ label: operario.nombre });
-  await programacion.maquina.selectOption({ label: `[${maquina.codigo}] ${maquina.nombre}` });
+  await expect(programacion.modal).toContainText('La máquina o herramienta la elige el operario al iniciar');
   await programacion.guardar.click();
 
   // Assert
@@ -46,7 +46,7 @@ test('no debe ofrecer un operario que ya tiene un turno ese día', async ({ page
 });
 
 test('debe programar sin equipo y preguntar qué herramienta usar al iniciar la actividad', async ({ page, api }) => {
-  // Arrange — "Corte" usa maquinaria pesada; la coordinación no elige ninguna
+  // Arrange — "Corte" usa maquinaria pesada; el formulario no pide equipo
   const { operario, maquina, proyecto } = await crearEscenarioTurno(api);
   const programacion = new ProgramacionPage(page);
   await programacion.goto();

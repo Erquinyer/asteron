@@ -49,7 +49,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: '2020-01-01', id_operario: 5, id_maquina: 10 })
+      .send({ fecha: '2020-01-01', id_operario: 5 })
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/fecha pasada/i)
@@ -59,7 +59,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10, id_proyecto: 3 })
+      .send({ fecha: mañana(), id_operario: 5, id_proyecto: 3 })
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/fase específica/i)
@@ -71,7 +71,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10, id_proyecto: 3, id_fase_proyecto: 99 })
+      .send({ fecha: mañana(), id_operario: 5, id_proyecto: 3, id_fase_proyecto: 99 })
 
     expect(res.status).toBe(404)
   })
@@ -94,7 +94,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10, id_proyecto: 3, id_fase_proyecto: 7 })
+      .send({ fecha: mañana(), id_operario: 5, id_proyecto: 3, id_fase_proyecto: 7 })
 
     expect(res.status).toBe(409)
     expect(res.body.message).toMatch(/ya está completada/i)
@@ -118,19 +118,18 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     expect(insert[1][2]).toBeNull() // id_maquina vacío
   })
 
-  it('400 si el equipo sugerido no es de la categoría que exige la fase', async () => {
-    pool.query
-      .mockResolvedValueOnce([[{ estado: 'pendiente', requiere_turno: 1, categoria_equipo: 'equipo_mig' }]]) // fase
-      .mockResolvedValueOnce([[undefined]])                                        // operario libre
-      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo
-
-    const res = await request(app)
-      .post('/api/programacion')
+  it.each([
+    ['al crear', 'post', '/api/programacion'],
+    ['al editar', 'put', '/api/programacion/1'],
+  ])('400 si se envía un equipo %s: lo elige el operario al iniciar', async (_caso, metodo, ruta) => {
+    const res = await request(app)[metodo](ruta)
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10, id_proyecto: 3, id_fase_proyecto: 7 })
+      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10 })
 
     expect(res.status).toBe(400)
-    expect(res.body.message).toMatch(/categoría/)
+    expect(res.body.message).toMatch(/lo elige el operario al iniciar/)
+    // Solo se consultó el permiso: no se tocan los datos
+    expect(pool.query).toHaveBeenCalledOnce()
   })
 
   it('409 si el operario ya tiene una actividad asignada ese día', async () => {
@@ -139,39 +138,22 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10 })
+      .send({ fecha: mañana(), id_operario: 5 })
 
     expect(res.status).toBe(409)
     expect(res.body.message).toMatch(/operario ya tiene/i)
   })
 
-  it('409 si la máquina ya está reservada ese día en otra actividad', async () => {
-    pool.query
-      .mockResolvedValueOnce([[undefined]]) // operario libre
-      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo usable
-      .mockResolvedValueOnce([[{ 1: 1 }]])  // máquina ocupada
-
-    const res = await request(app)
-      .post('/api/programacion')
-      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10 })
-
-    expect(res.status).toBe(409)
-    expect(res.body.message).toMatch(/máquina ya está reservada/i)
-  })
-
   it('201 caso feliz: crea el turno cuando no hay conflictos', async () => {
     pool.query
       .mockResolvedValueOnce([[undefined]])                 // operario libre
-      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo usable
-      .mockResolvedValueOnce([[undefined]])                 // máquina libre
       .mockResolvedValueOnce([{ insertId: 42 }])             // INSERT
       .mockResolvedValueOnce([[{ id_programacion: 42, estado: 'programado' }]]) // SELECT final
 
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10 })
+      .send({ fecha: mañana(), id_operario: 5 })
 
     expect(res.status).toBe(201)
     expect(res.body).toEqual({ id_programacion: 42, estado: 'programado' })
@@ -191,8 +173,6 @@ describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si camb
     pool.query
       .mockResolvedValueOnce([[{ estado: 'programado', fecha: fechaAntigua, id_fase_proyecto: null }]]) // SELECT actual
       .mockResolvedValueOnce([[undefined]]) // operario libre
-      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo usable
-      .mockResolvedValueOnce([[undefined]]) // máquina libre
       .mockResolvedValueOnce([{ affectedRows: 1 }])          // UPDATE
       .mockResolvedValueOnce([[{ id_programacion: 1, observaciones: 'actualizado' }]]) // SELECT final
 
@@ -200,7 +180,7 @@ describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si camb
       .put('/api/programacion/1')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
       // Misma fecha que ya tenía guardada (2020-01-01, en el pasado) — solo cambia observaciones.
-      .send({ fecha: '2020-01-01', id_operario: 5, id_maquina: 10, observaciones: 'actualizado' })
+      .send({ fecha: '2020-01-01', id_operario: 5, observaciones: 'actualizado' })
 
     expect(res.status).toBe(200)
   })
@@ -212,7 +192,7 @@ describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si camb
     const res = await request(app)
       .put('/api/programacion/1')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
-      .send({ fecha: '2020-01-01', id_operario: 5, id_maquina: 10 }) // cambia a una fecha distinta y pasada
+      .send({ fecha: '2020-01-01', id_operario: 5 }) // cambia a una fecha distinta y pasada
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/fecha pasada/i)

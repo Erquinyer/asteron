@@ -52,13 +52,13 @@ export async function crearEscenarioTurno(api) {
 }
 
 // Turno ya programado por API (para los tests que necesitan un operario ocupado).
-export async function programarTurnoPorApi(api, { operario, maquina, proyecto, corte }, fecha = hoyISO()) {
+// Sin equipo: lo elige el operario al iniciar (SC-01).
+export async function programarTurnoPorApi(api, { operario, proyecto, corte }, fecha = hoyISO()) {
   return ok(
     await api.post('programacion', {
       data: {
         fecha,
         id_operario: operario.id_usuario,
-        id_maquina: maquina.id_maquina,
         id_proyecto: proyecto.id_proyecto,
         id_fase_proyecto: corte.id_fase_proyecto,
       },

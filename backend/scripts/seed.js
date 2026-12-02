@@ -343,12 +343,12 @@ const seed = async () => {
     (?, ?, (SELECT id_maquina FROM maquinaria WHERE codigo='EM-02'),
      2, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=2 AND id_fase_estandar=5 AND id_detalle_pedido=${item1Bosch}),
      480, NULL, 55, 'en_proceso', 'Soldadura laterales display Bosch'),
-    -- P2 Bosch · fase "Lijado y preparación" (pendiente, 0%) — turno aún sin iniciar
-    (?, ?, (SELECT id_maquina FROM maquinaria WHERE codigo='TZ-01'),
+    -- P2 Bosch · fase "Lijado y preparación" (pendiente, 0%) — sin iniciar: el equipo lo elige el operario
+    (?, ?, NULL,
      2, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=2 AND id_fase_estandar=6 AND id_detalle_pedido=${item1Bosch}),
      240, NULL, 0, 'programado', 'Corte de perfilería cuadrada 20x20'),
-    -- P5 LEGO · fase "Soldadura MIG" (pendiente, 0%) — turno aún sin iniciar
-    (?, ?, (SELECT id_maquina FROM maquinaria WHERE codigo='TZ-02'),
+    -- P5 LEGO · fase "Soldadura MIG" (pendiente, 0%) — sin iniciar: el equipo lo elige el operario
+    (?, ?, NULL,
      5, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=5 AND id_fase_estandar=5),
      300, NULL, 0, 'programado', 'Preparación de piezas antes de soldadura')`,
     [today, uid['soldador1@macromet.com.co'],

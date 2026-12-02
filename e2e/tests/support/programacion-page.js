@@ -12,7 +12,6 @@ export class ProgramacionPage {
     this.proyecto = this.modal.getByRole('button', { name: /^Proyecto:/ });
     this.fase = this.modal.getByRole('button', { name: /^Fase del proyecto:/ });
     this.operario = this.modal.getByLabel('Operario');
-    this.maquina = this.modal.getByLabel('Máquina / Equipo');
     this.observaciones = this.modal.getByLabel('Tarea / Observaciones');
     this.guardar = this.modal.getByRole('button', { name: 'Programar actividad' });
   }

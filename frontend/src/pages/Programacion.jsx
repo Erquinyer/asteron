@@ -7,7 +7,6 @@ import {
 import { useFetch }          from '../hooks/useFetch'
 import { getProgramacion, updateEstadoTurno, updateAvanceTurno, deleteProgramacion, corregirTiempos, getCorrecciones } from '../api/programacion.service'
 import { getUsuarios }       from '../api/usuarios.service'
-import { getMaquinaria }     from '../api/maquinaria.service'
 import { getProyectos }      from '../api/proyectos.service'
 import { canDo, canManagePlanta, getUser } from '../utils/auth'
 import Spinner     from '../components/ui/Spinner'
@@ -1009,7 +1008,6 @@ export default function Programacion() {
     () => getProgramacion(pendientes ? { pendientes: 1 } : modo === 'dia' ? fecha : rango),
     [pendientes, rango.desde, rango.hasta])
   const { data: usuarios }  = useFetch(getUsuarios)
-  const { data: maquinas }  = useFetch(getMaquinaria)
   const { data: proyectos } = useFetch(getProyectos)
 
   // Navegación: las flechas avanzan/retroceden según el modo (día, semana o mes).
@@ -1421,7 +1419,6 @@ export default function Programacion() {
           fecha={fecha}
           turno={modalTurno === 'new' ? null : modalTurno}
           usuarios={usuarios || []}
-          maquinas={maquinas || []}
           proyectos={proyectos || []}
           onClose={() => setModalTurno(null)}
           onSaved={refresh}

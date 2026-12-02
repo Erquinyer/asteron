@@ -12,7 +12,6 @@ import {
 // Catálogos de prueba: reemplazan lo que cargarContexto() trae de MySQL
 const ctx = {
   operarios: [{ id_usuario: 7, codigo_empleado: 'EMP-007', nombre: 'Martín Pérez' }],
-  maquinas: [{ id_maquina: 3, codigo: 'MAQ-03', nombre: 'Dobladora' }],
   proyectos: [{ id_proyecto: 10, nombre: 'Exhibidor Postobón' }],
 }
 
@@ -27,7 +26,6 @@ const nuevoCache = () => new Map([[10, fasesProyecto10]])
 const filaValida = {
   Fecha: '2026-11-03',
   Operario: 'EMP-007',
-  Maquina: 'MAQ-03',
   Proyecto: 'Exhibidor Postobón',
   Item: '',
   Fase: 'Corte',
@@ -60,7 +58,7 @@ describe('celdaFecha', () => {
 })
 
 describe('resolverFila', () => {
-  it('debe armar el turno con los IDs del operario, la máquina, el proyecto y la fase', async () => {
+  it('debe armar el turno con los IDs del operario, el proyecto y la fase (sin equipo)', async () => {
     // Arrange
     const fila = { ...filaValida }
 
@@ -72,7 +70,6 @@ describe('resolverFila', () => {
     expect(payload).toEqual({
       fecha: '2026-11-03',
       id_operario: 7,
-      id_maquina: 3,
       id_proyecto: 10,
       id_fase_proyecto: 100,
       tiempo_estimado: 240,
@@ -88,19 +85,27 @@ describe('resolverFila', () => {
     expect(payload.id_operario).toBe(7)
   })
 
-  it('debe permitir un turno sin máquina ni proyecto', async () => {
+  it('debe permitir un turno sin proyecto', async () => {
     const fila = { Fecha: '2026-11-03', Operario: 'EMP-007' }
 
     const { payload } = await resolverFila(fila, ctx, nuevoCache())
 
-    expect(payload).toMatchObject({ id_maquina: null, id_proyecto: null, id_fase_proyecto: null, observaciones: null })
+    expect(payload).toMatchObject({ id_proyecto: null, id_fase_proyecto: null, observaciones: null })
+  })
+
+  it('debe ignorar la columna Maquina de la plantilla anterior: el equipo lo elige el operario', async () => {
+    const fila = { ...filaValida, Maquina: 'MAQ-03' }
+
+    const { payload, error } = await resolverFila(fila, ctx, nuevoCache())
+
+    expect(error).toBeUndefined()
+    expect(payload).not.toHaveProperty('id_maquina')
   })
 
   it.each([
     ['la fecha no es válida', { Fecha: '03/11/2026' }, 'Fecha inválida'],
     ['falta el operario', { Operario: '' }, 'Falta el operario'],
     ['el operario no existe', { Operario: 'EMP-999' }, 'Operario "EMP-999" no encontrado'],
-    ['la máquina no existe', { Maquina: 'MAQ-99' }, 'Máquina "MAQ-99" no encontrada'],
     ['el proyecto no existe', { Proyecto: 'Otro proyecto' }, 'Proyecto "Otro proyecto" no encontrado'],
     ['la fase no existe en el proyecto', { Fase: 'Pintura' }, 'Fase "Pintura" no encontrada'],
     ['la fase está en varios ítems y no se indica cuál', { Fase: 'Soldadura' }, 'es ambigua'],
@@ -148,12 +153,10 @@ describe('registro simulado de ocupación', () => {
     // Act
     const mismoDia = estaOcupadoSimulado(registro, 'operarios', 7, '2026-11-03')
     const otroDia = estaOcupadoSimulado(registro, 'operarios', 7, '2026-11-04')
-    const maquinaConMismoId = estaOcupadoSimulado(registro, 'maquinas', 7, '2026-11-03')
 
     // Assert
     expect(mismoDia).toBe(true)
     expect(otroDia).toBe(false)
-    expect(maquinaConMismoId).toBe(false)
   })
 })
 
@@ -166,7 +169,6 @@ describe('valoresParaMostrar', () => {
     expect(valores).toEqual({
       Fecha: '2026-11-03',
       Operario: 'EMP-007',
-      Maquina: '',
       Proyecto: '',
       Item: '',
       Fase: '',
@@ -179,22 +181,30 @@ describe('valoresParaMostrar', () => {
 describe('leerFilas', () => {
   it('debe leer un CSV, conservar el número de fila real y saltar las filas vacías', async () => {
     // Arrange
-    const csv = 'Fecha,Operario,Maquina\n2026-11-03,EMP-007,MAQ-03\n,,\n2026-11-04,EMP-007,\n'
+    const csv = 'Fecha,Operario,Fase\n2026-11-03,EMP-007,Corte\n,,\n2026-11-04,EMP-007,\n'
 
     // Act
     const { columnas, filas } = await leerFilas(Buffer.from(csv), 'turnos.csv')
 
     // Assert
-    expect(columnas).toEqual(['Fecha', 'Operario', 'Maquina'])
+    expect(columnas).toEqual(['Fecha', 'Operario', 'Fase'])
     expect(filas).toHaveLength(2)
-    expect(filas[0]).toMatchObject({ __fila: 2, Operario: 'EMP-007', Maquina: 'MAQ-03' })
+    expect(filas[0]).toMatchObject({ __fila: 2, Operario: 'EMP-007', Fase: 'Corte' })
     expect(filas[1].__fila).toBe(4)
   })
 
   it('debe rechazar un archivo al que le faltan columnas requeridas', async () => {
-    const csv = 'Fecha,Operario\n2026-11-03,EMP-007\n'
+    const csv = 'Fecha,Proyecto\n2026-11-03,Exhibidor\n'
 
     await expect(leerFilas(Buffer.from(csv), 'turnos.csv'))
-      .rejects.toThrow('El archivo no tiene las columnas requeridas: Maquina')
+      .rejects.toThrow('El archivo no tiene las columnas requeridas: Operario')
+  })
+
+  it('debe aceptar un archivo sin la columna Maquina (ya no es requerida)', async () => {
+    const csv = 'Fecha,Operario\n2026-11-03,EMP-007\n'
+
+    const { filas } = await leerFilas(Buffer.from(csv), 'turnos.csv')
+
+    expect(filas).toHaveLength(1)
   })
 })

@@ -140,14 +140,15 @@ export const getByFase = async (req, res) => {
 }
 
 // ── Equipo de una actividad ───────────────────────────────────────────────────
-// El equipo (máquina o herramienta) lo elige el OPERARIO al iniciar la actividad.
-// Al programar, la coordinación puede dejarlo vacío o sugerir uno, que el operario
-// confirma o cambia. La fase dice si hace falta equipo y de qué categoría
-// (fases_estandar.categoria_equipo); una actividad sin fase lo exige sin categoría.
+// El equipo (máquina o herramienta) lo elige SOLO el operario al iniciar la
+// actividad: al programar no se asigna (SC-01). La fase dice si hace falta equipo
+// y de qué categoría (fases_estandar.categoria_equipo); sin fase, cualquiera.
 const ESTADOS_EQUIPO_USABLE = ['activa', 'sin_asignar']
 const ESTADO_EQUIPO_TEXTO = {
   en_mantenimiento: 'en mantenimiento', inactiva: 'inactivo', guardada: 'guardado', dado_de_baja: 'dado de baja',
 }
+
+export const EQUIPO_AL_PROGRAMAR = 'El equipo no se asigna al programar: lo elige el operario al iniciar la actividad'
 
 export const reglaEquipo = (fase) => ({
   requerido: !fase || fase.categoria_equipo !== null,
@@ -178,6 +179,7 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
   if (!fecha || !id_operario) {
     return { ok: false, status: 400, message: 'Fecha y operario son requeridos' }
   }
+  if (id_maquina) return { ok: false, status: 400, message: EQUIPO_AL_PROGRAMAR }
   if (esFechaPasada(fecha)) {
     return { ok: false, status: 400, message: 'No se puede programar una actividad en una fecha pasada' }
   }
@@ -185,9 +187,6 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
     return { ok: false, status: 400, message: 'Selecciona la fase específica del proyecto' }
   }
 
-  // El equipo es opcional al programar (lo elige el operario al iniciar); si la
-  // coordinación sugiere uno, debe ser de la categoría que exige la fase.
-  let categoria = null
   if (id_fase_proyecto) {
     const [[fase]] = await pool.query(`
       SELECT fp.estado, fe.requiere_turno, fe.categoria_equipo
@@ -202,7 +201,6 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
     if (fase.estado === 'completada') {
       return { ok: false, status: 409, message: 'Esa fase ya está completada; no admite nuevas actividades' }
     }
-    categoria = fase.categoria_equipo
   }
 
   const [[operarioOcupado]] = await pool.query(
@@ -211,18 +209,6 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
     [id_operario, fecha])
   if (operarioOcupado) {
     return { ok: false, status: 409, message: 'El operario ya tiene una actividad asignada ese día' }
-  }
-
-  if (id_maquina) {
-    const problema = await verificarEquipo(pool, { id_maquina, categoria })
-    if (problema) return { ok: false, ...problema }
-    const [[maquinaOcupada]] = await pool.query(
-      `SELECT 1 FROM programacion_planta
-       WHERE id_maquina=? AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`,
-      [id_maquina, fecha])
-    if (maquinaOcupada) {
-      return { ok: false, status: 409, message: 'La máquina ya está reservada ese día en otra actividad' }
-    }
   }
 
   return { ok: true }
@@ -241,7 +227,7 @@ export const crearTurnoInterno = async (datos) => {
   const [result] = await pool.query(
     `INSERT INTO programacion_planta (fecha, id_operario, id_maquina, id_proyecto, id_fase_proyecto, tiempo_estimado, estado, porcentaje_avance, observaciones)
      VALUES (?,?,?,?,?,?,?,?,?)`,
-    [fecha, id_operario, id_maquina || null, id_proyecto || null,
+    [fecha, id_operario, null, id_proyecto || null,
      id_fase_proyecto || null, tiempo_estimado || 480, 'programado', 0, observaciones || null])
 
   if (id_fase_proyecto) await recomputeFase(id_fase_proyecto)
@@ -282,7 +268,6 @@ export const getPlantilla = async (_req, res) => {
     hoja.columns = [
       { header: 'Fecha', key: 'Fecha', width: 14 },
       { header: 'Operario', key: 'Operario', width: 22 },
-      { header: 'Maquina', key: 'Maquina', width: 14 },
       { header: 'Proyecto', key: 'Proyecto', width: 32 },
       { header: 'Item', key: 'Item', width: 26 },
       { header: 'Fase', key: 'Fase', width: 22 },
@@ -293,7 +278,6 @@ export const getPlantilla = async (_req, res) => {
     hoja.addRow({
       Fecha: hoyISO(),
       Operario: 'Nombre o código del operario (ver hoja Operarios)',
-      Maquina: 'Código de la máquina (ver hoja Maquinas)',
       Proyecto: '',
       Item: '',
       Fase: '',
@@ -308,10 +292,19 @@ export const getPlantilla = async (_req, res) => {
     hojaOperarios.getRow(1).font = { bold: true }
     ctx.operarios.forEach(o => hojaOperarios.addRow({ c: o.codigo_empleado, n: o.nombre }))
 
-    const hojaMaquinas = workbook.addWorksheet('Maquinas')
-    hojaMaquinas.columns = [{ header: 'Codigo', key: 'c', width: 14 }, { header: 'Nombre', key: 'n', width: 28 }]
-    hojaMaquinas.getRow(1).font = { bold: true }
-    ctx.maquinas.forEach(m => hojaMaquinas.addRow({ c: m.codigo, n: m.nombre }))
+    const hojaInstrucciones = workbook.addWorksheet('Instrucciones')
+    hojaInstrucciones.columns = [{ header: 'Columna', key: 'c', width: 16 }, { header: 'Cómo llenarla', key: 'd', width: 90 }]
+    hojaInstrucciones.getRow(1).font = { bold: true }
+    ;[
+      ['Fecha', 'Obligatoria. AAAA-MM-DD, hoy o una fecha futura.'],
+      ['Operario', 'Obligatoria. Nombre o código de un operario activo (hoja Operarios). Uno por día.'],
+      ['Proyecto', 'Opcional. Nombre exacto del proyecto. Si se indica, también la Fase.'],
+      ['Item', 'Solo si la fase se repite por producto: nombre del producto del pedido.'],
+      ['Fase', 'Fase que se programa por turno (Corte, Doblez, Soldadura MIG, Lijado, Ensamble, Control de calidad, Despacho).'],
+      ['TiempoEstimado', 'Minutos. Si se deja vacío: 480.'],
+      ['Observaciones', 'Opcional. Tarea a realizar.'],
+      ['(equipo)', 'No va en el archivo: la máquina o herramienta la elige el operario al iniciar la actividad.'],
+    ].forEach(([c, d]) => hojaInstrucciones.addRow({ c, d }))
 
     const buffer = await workbook.xlsx.writeBuffer()
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -370,12 +363,19 @@ const errorImportacion = (res, err, contexto) => {
 // ocupado" fila a fila dentro del propio archivo — la BD sola no detecta que
 // dos filas del mismo archivo reserven el mismo operario/máquina el mismo día,
 // porque ninguna de las dos existe todavía.
+// Archivos hechos con la plantilla anterior traen una columna "Maquina": se
+// ignora (el equipo lo elige el operario al iniciar) y se avisa en la vista previa.
+const avisoColumnaMaquina = (columnas) =>
+  columnas.some(c => c.trim().toLowerCase() === 'maquina')
+    ? 'La columna "Maquina" ya no se usa y se ignora: el equipo lo elige el operario al iniciar la actividad. Descarga la plantilla nueva.'
+    : null
+
 export const previsualizarImportar = async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: 'Debes adjuntar un archivo .xlsx o .csv' })
   }
   try {
-    const { filas } = await leerFilas(req.file.buffer, req.file.originalname)
+    const { columnas, filas } = await leerFilas(req.file.buffer, req.file.originalname)
     if (filas.length === 0) {
       return res.status(400).json({ message: 'El archivo no tiene filas con datos para importar' })
     }
@@ -394,16 +394,11 @@ export const previsualizarImportar = async (req, res) => {
         resultado.push({ fila: row.__fila, valores, estado: 'error', motivo: 'El operario ya está asignado ese día en otra fila de este archivo' })
         continue
       }
-      if (estaOcupadoSimulado(simulado, 'maquinas', payload.id_maquina, payload.fecha)) {
-        resultado.push({ fila: row.__fila, valores, estado: 'error', motivo: 'La máquina ya está reservada ese día en otra fila de este archivo' })
-        continue
-      }
 
       const validacion = await validarTurnoInterno(payload)
       if (!validacion.ok) { resultado.push({ fila: row.__fila, valores, estado: 'error', motivo: validacion.message }); continue }
 
       marcarOcupadoSimulado(simulado, 'operarios', payload.id_operario, payload.fecha)
-      marcarOcupadoSimulado(simulado, 'maquinas', payload.id_maquina, payload.fecha)
       resultado.push({ fila: row.__fila, valores, estado: 'ok', motivo: null })
     }
 
@@ -412,6 +407,7 @@ export const previsualizarImportar = async (req, res) => {
       filas: resultado,
       total: resultado.length,
       validas: resultado.filter(r => r.estado === 'ok').length,
+      aviso: avisoColumnaMaquina(columnas),
     })
   } catch (err) {
     errorImportacion(res, err, 'programacion.previsualizarImportar')
@@ -430,6 +426,7 @@ export const update = async (req, res) => {
   if (id_proyecto && !id_fase_proyecto) {
     return res.status(400).json({ message: 'Selecciona la fase específica del proyecto' })
   }
+  if (id_maquina) return res.status(400).json({ message: EQUIPO_AL_PROGRAMAR })
   try {
     const [[actual]] = await pool.query(
       'SELECT estado, fecha, id_fase_proyecto FROM programacion_planta WHERE id_programacion=?', [id])
@@ -445,8 +442,6 @@ export const update = async (req, res) => {
       return res.status(400).json({ message: 'No se puede programar una actividad en una fecha pasada' })
     }
 
-    // Equipo opcional y de la categoría de la fase — igual que al crear (ver validarTurnoInterno).
-    let categoria = null
     if (id_fase_proyecto) {
       const [[fase]] = await pool.query(`
         SELECT fp.estado, fe.requiere_turno, fe.categoria_equipo
@@ -459,7 +454,6 @@ export const update = async (req, res) => {
       if (fase.estado === 'completada') {
         return res.status(409).json({ message: 'Esa fase ya está completada; no admite nuevas actividades' })
       }
-      categoria = fase.categoria_equipo
     }
 
     const [[operarioOcupado]] = await pool.query(
@@ -471,23 +465,10 @@ export const update = async (req, res) => {
       return res.status(409).json({ message: 'El operario ya tiene una actividad asignada ese día' })
     }
 
-    if (id_maquina) {
-      const problema = await verificarEquipo(pool, { id_maquina, categoria })
-      if (problema) return res.status(problema.status).json({ message: problema.message })
-      const [[maquinaOcupada]] = await pool.query(
-        `SELECT 1 FROM programacion_planta
-         WHERE id_maquina=? AND id_programacion!=?
-           AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`,
-        [id_maquina, id, fecha])
-      if (maquinaOcupada) {
-        return res.status(409).json({ message: 'La máquina ya está reservada ese día en otra actividad' })
-      }
-    }
-
     await pool.query(
       `UPDATE programacion_planta SET fecha=?, id_operario=?, id_maquina=?, id_proyecto=?,
        id_fase_proyecto=?, tiempo_estimado=?, observaciones=? WHERE id_programacion=?`,
-      [fecha, id_operario, id_maquina || null, id_proyecto || null,
+      [fecha, id_operario, null, id_proyecto || null,
        id_fase_proyecto || null, tiempo_estimado || 480, observaciones || null, id])
 
     // Recalcula ambas fases si el turno cambió de fase (o se desvinculó de una)
