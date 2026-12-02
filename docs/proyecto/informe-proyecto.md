@@ -914,7 +914,6 @@ flowchart LR
 | Fase ya completada | 409 "Esa fase ya está completada; no admite nuevas actividades" |
 | Se envía un equipo al programar (por la API) | 400 "El equipo no se asigna al programar: lo elige el operario al iniciar la actividad" |
 | Operario ocupado ese día | 409 "El operario ya tiene una actividad asignada ese día" |
-| Máquina reservada ese día | 409 "La máquina ya está reservada ese día en otra actividad" |
 | Error inesperado | 500 con un mensaje genérico y un código de referencia; nunca muestra SQL |
 
 # HISTORIAS DE USUARIO
