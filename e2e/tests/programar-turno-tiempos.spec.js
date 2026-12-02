@@ -23,7 +23,7 @@ test.afterEach(async ({ page }) => {
 
 test('debe enviar un solo POST cuando se hace doble clic en Programar actividad', async ({ page, api }) => {
   // Arrange — el POST tarda en responder, como con una red lenta
-  const { operario, maquina, proyecto } = await crearEscenarioTurno(api);
+  const { operario, proyecto } = await crearEscenarioTurno(api);
   await retrasarRespuestas(page, '**/api/programacion', { metodo: 'POST', ms: 500 });
   const posts = [];
   page.on('request', (peticion) => {
@@ -34,7 +34,6 @@ test('debe enviar un solo POST cuando se hace doble clic en Programar actividad'
   await programacion.abrirNuevaActividad();
   await programacion.elegirProyectoYFase(proyecto);
   await programacion.operario.selectOption({ label: operario.nombre });
-  await programacion.maquina.selectOption({ label: `[${maquina.codigo}] ${maquina.nombre}` });
 
   // Act
   await programacion.guardar.dblclick();

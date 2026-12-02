@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Calendar, X } from 'lucide-react'
+import { Calendar, Wrench, X } from 'lucide-react'
 import { getProyecto } from '../../api/proyectos.service'
 import { createProgramacion, updateProgramacion, getOcupados } from '../../api/programacion.service'
 import SearchableSelect from '../ui/SearchableSelect'
@@ -22,18 +22,17 @@ const hoyISO   = () => {
 // entre la página de Programación y el botón "Programar turno" del Dashboard.
 // Si se pasa `turno`, edita ese registro en vez de crear uno nuevo — solo
 // permitido mientras esté en estado "programado" (lo valida también el backend).
-export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos, onClose, onSaved }) {
+export default function TurnoModal({ fecha, turno, usuarios, proyectos, onClose, onSaved }) {
   const [form, setForm] = useState(turno ? {
     fecha:             isoDia(turno.fecha),
     id_operario:       turno.id_operario ?? '',
-    id_maquina:        turno.id_maquina ?? '',
     id_proyecto:       turno.id_proyecto ?? '',
     id_fase_proyecto:  turno.id_fase_proyecto ?? '',
     tiempo_estimado:   turno.tiempo_estimado ?? 480,
     observaciones:     turno.observaciones ?? '',
   } : {
     fecha,
-    id_operario: '', id_maquina: '', id_proyecto: '', id_fase_proyecto: '',
+    id_operario: '', id_proyecto: '', id_fase_proyecto: '',
     tiempo_estimado: 480, observaciones: '',
   })
   const [fases,        setFases]        = useState([])
@@ -100,7 +99,6 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
   // El propio turno que se está editando no debe excluirse a sí mismo de las
   // opciones (aparece en `ocupados` porque ya tiene reservado ese operario/máquina).
   const esOcupadoOperario = (id) => ocupados.operarios.includes(id) && id !== (turno?.id_operario ?? null)
-  const esOcupadaMaquina  = (id) => ocupados.maquinas.includes(id)  && id !== (turno?.id_maquina  ?? null)
 
   const operarios = usuarios.filter(u => u.estado === 1 && u.rol === 'Operario' && !esOcupadoOperario(u.id_usuario))
 
@@ -149,12 +147,9 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
     }))),
   ]
 
-  // La fase elegida determina si la actividad usa equipo y de qué categoría (sin
-  // fase, cualquiera). El equipo es opcional al programar: si se deja vacío, el
-  // operario lo elige al iniciar (IniciarActividadModal); si se elige, queda sugerido.
-  const maquinaRequerida = !faseSeleccionada || faseSeleccionada.categoria_equipo !== null
-  const maqActivas = maquinas.filter(m => ['activa', 'sin_asignar'].includes(m.estado) && !esOcupadaMaquina(m.id_maquina)
-    && (!faseSeleccionada?.categoria_equipo || m.categoria === faseSeleccionada.categoria_equipo))
+  // La coordinación no asigna equipo: lo elige el operario al iniciar la actividad
+  // (IniciarActividadModal). Solo se informa si la fase usa uno.
+  const usaEquipo = !faseSeleccionada || faseSeleccionada.categoria_equipo !== null
 
   return (
     <div role="dialog" aria-modal="true" aria-label={turno ? 'Editar actividad' : 'Nueva actividad'} className="fixed inset-0 z-50 overflow-y-auto
@@ -253,24 +248,12 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
             </select>
           </div>
 
-          <div>
-            <label className={labelCls}>Máquina / Equipo (opcional)</label>
-            <select aria-label="Máquina / Equipo" name="id_maquina" value={form.id_maquina} onChange={set}
-              className={inputCls}
-            >
-              <option value="">{maquinaRequerida ? 'Que la elija el operario al iniciar' : 'Sin equipo específico'}</option>
-              {maqActivas.map(m => (
-                <option key={m.id_maquina} value={m.id_maquina}>
-                  {m.codigo ? `[${m.codigo}] ` : ''}{m.nombre}
-                </option>
-              ))}
-            </select>
-            <p className="text-[11px] text-faint mt-1">
-              {maquinaRequerida
-                ? 'Si eliges uno, queda sugerido: el operario lo confirma o lo cambia al iniciar. Solo se muestra el equipo del tipo que usa esta fase, disponible ese día.'
-                : 'Esta fase no requiere un equipo específico.'}
-            </p>
-          </div>
+          <p className="flex items-start gap-2 text-[12px] text-muted bg-surface2 rounded-[10px] px-3 py-2.5">
+            <Wrench size={13} className="text-faint shrink-0 mt-0.5" />
+            {usaEquipo
+              ? 'La máquina o herramienta la elige el operario al iniciar la actividad.'
+              : 'Esta fase no usa una máquina o herramienta específica.'}
+          </p>
 
           <div>
             <label className={labelCls}>Tiempo estimado (minutos)</label>

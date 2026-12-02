@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pool from '../src/config/db.js'
 import {
-  corregirTiempos, getByFase, getCorrecciones, getEquipos, getOcupados, recomputeFase,
-  remove, updateAvance, updateEstado,
+  corregirTiempos, getByFase, getCorrecciones, getEquipos, getOcupados, getPlantilla,
+  previsualizarImportar, recomputeFase, remove, updateAvance, updateEstado,
 } from '../src/controllers/programacion.controller.js'
+import ExcelJS from 'exceljs'
 import { crearRes } from './helpers/express.js'
 
 // Doble de prueba de la BD. Cada test declara qué responde cada consulta según
@@ -500,5 +501,41 @@ describe('programacion.getEquipos', () => {
     await getEquipos({ params: { id: '999' } }, res)
 
     expect(res.status).toHaveBeenCalledWith(404)
+  })
+})
+
+describe('carga masiva sin equipo (SC-01)', () => {
+  it('la plantilla no trae la columna Maquina y explica que el equipo lo elige el operario', async () => {
+    // Arrange
+    pool.query.mockImplementation(responder([['FROM usuarios u', [[{ codigo_empleado: 'EMP-007', nombre: 'Martín Pérez' }]]]]))
+    const res = { setHeader: vi.fn(), send: vi.fn(), status: vi.fn(), json: vi.fn() }
+
+    // Act
+    await getPlantilla({}, res)
+
+    // Assert
+    const libro = new ExcelJS.Workbook()
+    await libro.xlsx.load(res.send.mock.calls[0][0])
+    const encabezados = libro.getWorksheet('Programación').getRow(1).values.filter(Boolean)
+    expect(encabezados).toEqual(['Fecha', 'Operario', 'Proyecto', 'Item', 'Fase', 'TiempoEstimado', 'Observaciones'])
+    expect(libro.getWorksheet('Maquinas')).toBeUndefined()
+    const instrucciones = libro.getWorksheet('Instrucciones').getColumn(2).values.join(' ')
+    expect(instrucciones).toContain('la elige el operario al iniciar')
+  })
+
+  it('la vista previa avisa que la columna Maquina de la plantilla anterior se ignora', async () => {
+    // Arrange — archivo viejo con columna Maquina; fila sin proyecto, operario libre
+    pool.query.mockImplementation(responder([['FROM usuarios u', [[{ id_usuario: 7, codigo_empleado: 'EMP-007', nombre: 'Martín Pérez' }]]]]))
+    const csv = `Fecha,Operario,Maquina\n2999-03-10,EMP-007,TZ-01\n`
+    const res = crearRes()
+
+    // Act
+    await previsualizarImportar({ file: { buffer: Buffer.from(csv), originalname: 'viejo.csv' } }, res)
+
+    // Assert
+    const cuerpo = res.json.mock.calls[0][0]
+    expect(cuerpo.aviso).toMatch(/"Maquina" ya no se usa/)
+    expect(cuerpo.validas).toBe(1)
+    expect(cuerpo.columnas).not.toContain('Maquina')
   })
 })

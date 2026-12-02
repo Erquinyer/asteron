@@ -24,6 +24,7 @@ const MIGRACIONES = [
   'migrate_bitacora',
   'migrate_evidencias',
   'migrate_recuperacion',
+  'migrate_equipo_al_iniciar',
 ]
 
 const carpeta = fileURLToPath(new URL('.', import.meta.url))

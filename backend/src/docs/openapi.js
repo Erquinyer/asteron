@@ -273,10 +273,10 @@ const schemas = {
   TurnoEntrada: {
     type: 'object',
     required: ['fecha', 'id_operario', 'id_fase_proyecto'],
+    description: 'Sin equipo: si se envía id_maquina responde 400, porque la máquina o herramienta la elige el operario al iniciar la actividad.',
     properties: {
       fecha: { ...FECHA, description: 'No puede ser pasada' },
       id_operario: { type: 'integer', description: 'No puede tener otro turno ese día ni uno en proceso' },
-      id_maquina: { type: 'integer', nullable: true, description: 'Obligatoria si la fase exige una categoría de equipo' },
       id_proyecto: { type: 'integer', description: 'Opcional: se deduce de la fase' },
       id_fase_proyecto: { type: 'integer', description: 'Solo fases que requieren turno y no están completadas' },
       tiempo_estimado: { type: 'integer', description: 'Minutos', example: 240 },
@@ -301,6 +301,7 @@ const schemas = {
       },
       total: { type: 'integer' },
       validas: { type: 'integer' },
+      aviso: { type: 'string', nullable: true, description: 'Por ejemplo, que la columna "Maquina" de la plantilla anterior se ignora' },
     },
   },
   ResultadoImportacion: {
@@ -563,7 +564,7 @@ const paths = {
         properties: {
           estado: ESTADO_TURNO,
           tiempo_real: { type: 'integer', description: 'Minutos; solo se usa si el turno nunca se inició' },
-          id_maquina: { type: 'integer', nullable: true, description: 'Al iniciar (en_proceso): equipo que elige el operario. Si no se envía, se usa el sugerido por la coordinación' },
+          id_maquina: { type: 'integer', nullable: true, description: 'Al iniciar (en_proceso): equipo que elige el operario. Obligatorio si la fase exige una categoría de equipo' },
         },
       },
       description: 'El servidor fija hora_inicio y hora_fin y calcula tiempo_real. Al iniciar, si la fase exige equipo hay que elegir uno '

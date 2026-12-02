@@ -889,7 +889,7 @@ flowchart LR
 | 1 | Pulsa "Programar actividad" | Abre el formulario con la fecha de hoy |
 | 2 | Elige la fecha | Consulta la disponibilidad y quita de la lista a los operarios y máquinas ocupados ese día |
 | 3 | Busca y elige el proyecto | Carga solo las fases que se programan por turno, indicando a qué producto pertenece cada una |
-| 4 | Elige la fase y el operario; **opcionalmente sugiere un equipo** | Si la fase usa maquinaria, solo ofrece equipos de esa categoría. Si no se elige ninguno, el operario lo elige al iniciar (CU-11) |
+| 4 | Elige la fase y el operario | **No se asigna equipo:** el formulario indica que la máquina o herramienta la elige el operario al iniciar (CU-11) |
 | 5 | Pulsa "Programar actividad" | Vuelve a validar todo en el servidor, guarda y muestra "Actividad programada" |
 
 **Flujos alternativos y excepciones** (mensajes reales del servidor)
@@ -900,8 +900,7 @@ flowchart LR
 | Proyecto sin fase elegida | 400 "Selecciona la fase específica del proyecto" |
 | Fase de control manual (Diseño, Compra, Pintura) | 400 "Esa fase no se programa desde Programación de planta" |
 | Fase ya completada | 409 "Esa fase ya está completada; no admite nuevas actividades" |
-| Equipo sugerido de otra categoría | 400 "Ese equipo no es de la categoría que exige la fase" |
-| Equipo sugerido en mantenimiento, guardado o inactivo | 409 "Ese equipo no se puede usar: está en mantenimiento" |
+| Se envía un equipo al programar (por la API) | 400 "El equipo no se asigna al programar: lo elige el operario al iniciar la actividad" |
 | Operario ocupado ese día | 409 "El operario ya tiene una actividad asignada ese día" |
 | Máquina reservada ese día | 409 "La máquina ya está reservada ese día en otra actividad" |
 | Error inesperado | 500 con un mensaje genérico y un código de referencia; nunca muestra SQL |
