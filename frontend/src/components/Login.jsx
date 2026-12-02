@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, EyeOff, AlertCircle } from 'lucide-react'
 import { login } from '../utils/auth'
 import { loginRequest } from '../api/auth.service'
 import { Logo } from './Logo'
+import { rutaInicio } from '../movil/plataforma'
 
 const Login = () => {
   const navigate = useNavigate()
@@ -41,7 +42,7 @@ const Login = () => {
     try {
       const { data } = await loginRequest(form.correo, form.contrasena)
       login(data.user)
-      navigate('/dashboard')
+      navigate(rutaInicio(data.user.rol))
     } catch (err) {
       setServerError(err.response?.data?.message || 'No se pudo conectar con el servidor')
     } finally {

@@ -26,6 +26,14 @@ import Perfil          from './pages/Perfil'
 import AdminPanel      from './pages/AdminPanel'
 import Reportes        from './pages/Reportes'
 
+// Interfaz móvil (docs/proyecto/app-movil-analisis.md)
+import LayoutMovil     from './movil/LayoutMovil'
+import LoginMovil      from './movil/LoginMovil'
+import AlertasMovil    from './movil/AlertasMovil'
+import PerfilMovil     from './movil/PerfilMovil'
+import HoyProximamente from './movil/HoyProximamente'
+import { esAppNativa, INTERFAZ_MOVIL_ACTIVA } from './movil/plataforma'
+
 function App() {
   return (
     <DarkModeProvider>
@@ -42,7 +50,8 @@ function App() {
 
       <Routes>
         {/* Landing pública — siempre visible */}
-        <Route path="/" element={<Landing />} />
+        {/* En la app nativa no se muestra la página de presentación */}
+        <Route path="/" element={INTERFAZ_MOVIL_ACTIVA && esAppNativa() ? <Navigate to="/m/login" replace /> : <Landing />} />
         <Route path="/politica-datos" element={<PoliticaDatos />} />
 
         {/* Rutas públicas — redirigen al dashboard si ya hay sesión */}
@@ -50,10 +59,19 @@ function App() {
           <Route path="/login"            element={<Login />} />
           <Route path="/forgot-password"  element={<ForgotPassword />} />
           <Route path="/reset-password"   element={<ResetPassword />} />
+          <Route path="/m/login"          element={<LoginMovil />} />
         </Route>
 
         {/* Rutas protegidas */}
         <Route element={<ProtectedRoute />}>
+          {/* Interfaz móvil: pestañas propias, sin el menú lateral de la web */}
+          <Route path="/m" element={<LayoutMovil />}>
+            <Route index          element={<Navigate to="/m/hoy" replace />} />
+            <Route path="hoy"     element={<HoyProximamente />} />
+            <Route path="alertas" element={<AlertasMovil />} />
+            <Route path="perfil"  element={<PerfilMovil />} />
+          </Route>
+
           <Route element={<AppLayout />}>
             {/* Accesible para todos los roles autenticados */}
             <Route path="/dashboard" element={<Dashboard />} />

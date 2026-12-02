@@ -73,6 +73,9 @@ frontend/
       ui/            ← Spinner, EmptyState
     router/        ← ProtectedRoute (auth), PublicRoute (guest-only), RoleRoute (per-module RBAC)
     utils/auth.js  ← localStorage session helpers
+    movil/         ← mobile UI for the Capacitor app (docs/proyecto/app-movil-analisis.md): own routes /m/login and /m/*,
+                      LayoutMovil (bottom tabs), estilos.js (web tokens, 56px touch targets); plataforma.js decides who
+                      gets it (ROLES_APP_MOVIL, native only, gated by INTERFAZ_MOVIL_ACTIVA until the operario's Hoy screen exists)
 ```
 
 ## Architecture
