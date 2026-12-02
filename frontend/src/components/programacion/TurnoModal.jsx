@@ -50,18 +50,25 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
 
   // Operarios/máquinas no disponibles ese día: con una actividad en curso ahora
   // mismo, o ya con un turno programado/en proceso para la fecha elegida.
+  // `vigente` descarta la respuesta de una fecha/proyecto que la persona ya
+  // cambió: con red lenta, la respuesta vieja puede llegar después de la nueva
+  // y pisarla (p. ej. mostrar como libre a un operario ocupado en la fecha elegida).
   useEffect(() => {
     if (!form.fecha) { setOcupados({ operarios: [], maquinas: [] }); return }
+    let vigente = true
     getOcupados(form.fecha)
-      .then(({ data }) => setOcupados(data))
+      .then(({ data }) => { if (vigente) setOcupados(data) })
       .catch(() => {})
+    return () => { vigente = false }
   }, [form.fecha])
 
   useEffect(() => {
     if (!form.id_proyecto) { setFases([]); setForm(f => ({ ...f, id_fase_proyecto: '' })); return }
+    let vigente = true
     setLoadingFases(true)
     getProyecto(form.id_proyecto)
       .then(({ data }) => {
+        if (!vigente) return
         const nuevasFases = data.fases || []
         setFases(nuevasFases)
         setForm(f => {
@@ -69,8 +76,9 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
           return { ...f, id_fase_proyecto: sigueValida ? f.id_fase_proyecto : '' }
         })
       })
-      .catch(() => setFases([]))
-      .finally(() => setLoadingFases(false))
+      .catch(() => { if (vigente) setFases([]) })
+      .finally(() => { if (vigente) setLoadingFases(false) })
+    return () => { vigente = false }
   }, [form.id_proyecto])
 
   const handleSubmit = async e => {
@@ -197,6 +205,7 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
               value={form.id_proyecto}
               onChange={val => setForm(f => ({ ...f, id_proyecto: val }))}
               options={proyectoOptions}
+              ariaLabel="Proyecto"
               placeholder="Sin proyecto"
               searchPlaceholder="Buscar proyecto por #, nombre o cliente…"
               emptyText="Sin proyectos que coincidan"
@@ -216,6 +225,7 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
                 value={form.id_fase_proyecto}
                 onChange={val => setForm(f => ({ ...f, id_fase_proyecto: val }))}
                 options={faseOptions}
+                ariaLabel="Fase del proyecto"
                 placeholder={loadingFases ? 'Cargando fases…' : 'Seleccionar fase'}
                 searchPlaceholder="Buscar fase por nombre o ítem…"
                 emptyText="Sin fases que coincidan"

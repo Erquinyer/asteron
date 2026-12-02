@@ -367,7 +367,7 @@ function ResumenDia({ total, enCurso, completados, programados, sinOperario, per
 function ProjectGroup({ nombre, items, collapsed, onToggle, onSelect, onIniciar, onCompletar, onEditar, onCancelar, onDelete, showProyecto = false, showFecha = false }) {
   return (
     <div className="bg-surface border border-border rounded-card shadow-card dark:shadow-card-dk overflow-hidden">
-      <button onClick={onToggle}
+      <button onClick={onToggle} aria-expanded={!collapsed}
         className="w-full flex items-center gap-2 px-4 py-3 bg-surface2
           hover:bg-hover transition-colors text-left"
       >
