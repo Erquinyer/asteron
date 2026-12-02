@@ -16,8 +16,10 @@ export function celdaFecha(value) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null
 }
 
-const COLUMNAS_REQUERIDAS = ['Fecha', 'Operario', 'Maquina']
-export const COLUMNAS_PLANTILLA = ['Fecha', 'Operario', 'Maquina', 'Proyecto', 'Item', 'Fase', 'TiempoEstimado', 'Observaciones']
+// Sin columna de equipo: la máquina o herramienta la elige el operario al iniciar
+// la actividad (SC-01). Una columna "Maquina" de la plantilla anterior se ignora.
+const COLUMNAS_REQUERIDAS = ['Fecha', 'Operario']
+export const COLUMNAS_PLANTILLA = ['Fecha', 'Operario', 'Proyecto', 'Item', 'Fase', 'TiempoEstimado', 'Observaciones']
 
 // Lee la primera hoja de un .xlsx o .csv y la convierte en { columnas, filas }.
 // filas: [{ __fila, <encabezado>: valor }] — __fila es el número de fila real
@@ -77,10 +79,10 @@ export function valoresParaMostrar(row) {
 }
 
 // ── Detección de conflictos DENTRO del propio archivo (previsualización) ──
-// Dos filas del mismo archivo pueden reservar el mismo operario/máquina el
+// Dos filas del mismo archivo pueden reservar el mismo operario el
 // mismo día sin que ninguna exista aún en la BD — la validación por BD sola
 // (validarTurnoInterno) no lo detecta porque ninguna se ha insertado todavía.
-export const crearRegistroSimulado = () => ({ operarios: new Set(), maquinas: new Set() })
+export const crearRegistroSimulado = () => ({ operarios: new Set() })
 const claveSimulado = (id, fecha) => `${id}|${fecha}`
 export const estaOcupadoSimulado = (sim, tipo, id, fecha) => sim[tipo].has(claveSimulado(id, fecha))
 export const marcarOcupadoSimulado = (sim, tipo, id, fecha) => sim[tipo].add(claveSimulado(id, fecha))
@@ -92,10 +94,8 @@ export async function cargarContexto() {
     `SELECT u.id_usuario, u.codigo_empleado, u.nombre
      FROM usuarios u JOIN roles r ON r.id_rol = u.id_rol
      WHERE r.nombre = 'Operario' AND u.estado = 1`)
-  const [maquinas] = await pool.query(
-    `SELECT id_maquina, codigo, nombre FROM maquinaria WHERE estado IN ('activa','sin_asignar')`)
   const [proyectos] = await pool.query('SELECT id_proyecto, nombre FROM proyectos')
-  return { operarios, maquinas, proyectos }
+  return { operarios, proyectos }
 }
 
 async function cargarFasesProyecto(id_proyecto) {
@@ -120,15 +120,6 @@ export async function resolverFila(row, ctx, fasesCache) {
   const operario = ctx.operarios.find(u =>
     norm(u.codigo_empleado) === operarioTxt || norm(u.nombre) === operarioTxt)
   if (!operario) return { error: `Operario "${row.Operario}" no encontrado (debe ser un operario activo)` }
-
-  // La máquina es opcional en el archivo: hay fases (ej. Control de calidad) que
-  // no requieren equipo — validarTurnoInterno decide si hacía falta según la fase.
-  const maquinaTxt = norm(row.Maquina)
-  let maquina = null
-  if (maquinaTxt) {
-    maquina = ctx.maquinas.find(m => norm(m.codigo) === maquinaTxt || norm(m.nombre) === maquinaTxt)
-    if (!maquina) return { error: `Máquina "${row.Maquina}" no encontrada (debe estar activa)` }
-  }
 
   let id_proyecto = null
   let id_fase_proyecto = null
@@ -162,7 +153,6 @@ export async function resolverFila(row, ctx, fasesCache) {
     payload: {
       fecha,
       id_operario: operario.id_usuario,
-      id_maquina: maquina ? maquina.id_maquina : null,
       id_proyecto,
       id_fase_proyecto,
       tiempo_estimado,

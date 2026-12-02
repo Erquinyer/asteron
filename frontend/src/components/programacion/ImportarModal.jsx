@@ -139,8 +139,9 @@ export default function ImportarModal({ onClose, onImported }) {
             </div>
           </div>
           <p className="text-[11px] text-faint">
-            Columnas: Fecha, Operario, Maquina, Proyecto, Item, Fase, TiempoEstimado,
-            Observaciones. Solo Fecha, Operario y Maquina son obligatorias.
+            Columnas: Fecha, Operario, Proyecto, Item, Fase, TiempoEstimado,
+            Observaciones. Solo Fecha y Operario son obligatorias. La máquina o herramienta
+            no va en el archivo: la elige el operario al iniciar la actividad.
           </p>
 
           {previewing && (
@@ -171,6 +172,11 @@ export default function ImportarModal({ onClose, onImported }) {
                   {preview.validas} de {preview.total} filas listas para importar
                 </p>
               </div>
+              {preview.aviso && (
+                <p role="status" className="text-[12px] text-warning bg-warning/10 rounded-[10px] px-3 py-2 mb-2">
+                  {preview.aviso}
+                </p>
+              )}
               <div className="border border-border rounded-[11px] overflow-x-auto max-h-[52vh] overflow-y-auto">
                 <table className="w-full text-[13px] border-collapse">
                   <thead className="sticky top-0 z-10 bg-surface2 shadow-[0_1px_0_0] shadow-border">

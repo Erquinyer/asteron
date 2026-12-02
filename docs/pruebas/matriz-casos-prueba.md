@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (19 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (22 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -67,6 +67,9 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-17 | Operario inicia la actividad de otra persona (SC-01) | API (Supertest) | Negativo | Token Operario id 5; actividad de id 8 | `PATCH /api/programacion/50/estado` — `backend/tests/api/programacion.test.js` | 403 "Solo puedes iniciar o completar tus propias actividades" | 403 | ✅ Pasa (mutación detectada) |
 | CP-UNIT-18 | Operario completa sin haber iniciado, o cancela (SC-01) | API (Supertest) | Negativo | Token Operario; actividad programada | `PATCH …/estado` completado / cancelado | 409 / 403 | 409 / 403 | ✅ Pasa |
 | CP-UNIT-19 | Modal "¿Qué herramienta vas a usar?" (SC-01) | Componente (frontend) | Positivo y negativo | Equipos disponibles y no disponibles | `frontend/src/components/programacion/IniciarActividadModal.test.jsx` (7 pruebas) | No deja iniciar sin elegir; deshabilita los no disponibles con su motivo; trae el sugerido marcado | Como se espera | ✅ Pasa |
+| CP-UNIT-20 | Programar con equipo (SC-01 rev. 2) | API (Supertest) | Negativo | `id_maquina: 10` al crear y al editar | `POST` y `PUT /api/programacion` — `backend/tests/api/programacion.test.js` | 400 "El equipo no se asigna al programar…" sin tocar los datos | 400 | ✅ Pasa |
+| CP-UNIT-21 | Plantilla de carga masiva sin equipo (SC-01 rev. 2) | Unitario (backend) | Positivo | — | `getPlantilla` — `backend/tests/programacion.controller.test.js` | Columnas sin "Maquina", sin hoja de máquinas y con hoja Instrucciones | Como se espera | ✅ Pasa |
+| CP-UNIT-22 | Archivo con la plantilla anterior (SC-01 rev. 2) | Unitario (backend) | Positivo | CSV con columna Maquina | `previsualizarImportar` | La fila es válida, la columna se ignora y se devuelve un aviso | Aviso y 1 fila válida | ✅ Pasa |
 
 ## 3. Integración con MySQL real (5 casos)
 
@@ -88,7 +91,7 @@ Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=51
 |---|---|---|---|---|---|---|---|
 | CP-E2E-01 | Login exitoso | E2E | Positivo | Abrir `/login`, escribir correo y contraseña, clic en "Iniciar sesión" | Llega a `/dashboard` y saluda al usuario | Dashboard con el saludo (859 ms) | ✅ Pasa |
 | CP-E2E-02 | Crear un cliente y verlo en la lista | E2E | Positivo | Login → aceptar la política de datos si aparece → Clientes → "Nuevo cliente" → nombre único → "Crear cliente" → buscarlo | El cliente aparece en la lista | Aparece (BD nueva y BD con política aceptada) | ✅ Pasa (tras corregir DEF-05 y DEF-06) |
-| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte sin equipo → la fila dice "La elige el operario" → Iniciar → "¿Qué herramienta vas a usar?" → elegir la tronzadora → "Iniciar actividad" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
+| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte (el formulario no pide equipo) → la fila dice "La elige el operario" → Iniciar → "¿Qué herramienta vas a usar?" → elegir la tronzadora → "Iniciar actividad" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
 
 ## 5. Manual (1 caso)
 
