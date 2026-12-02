@@ -353,11 +353,13 @@ function ResumenDia({ total, enCurso, completados, programados, sinOperario, per
     programados !== undefined
       ? { label: 'Programados',  value: programados }
       : { label: 'Completados',  value: completados,  tone: 'text-success' },
-    { label: 'Sin operario',   value: sinOperario,  tone: sinOperario > 0 ? 'text-error' : 'text-ink' },
-  ]
+    // El operario solo ve sus actividades (el backend filtra): "Sin operario" no aplica
+    sinOperario !== undefined &&
+      { label: 'Sin operario',   value: sinOperario,  tone: sinOperario > 0 ? 'text-error' : 'text-ink' },
+  ].filter(Boolean)
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-border rounded-card
-      overflow-hidden border border-border shadow-card dark:shadow-card-dk"
+    <div className={`grid grid-cols-2 ${cells.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-px bg-border rounded-card
+      overflow-hidden border border-border shadow-card dark:shadow-card-dk`}
     >
       {cells.map(c => (
         <div key={c.label} className="bg-surface p-4">
@@ -997,7 +999,7 @@ export default function Programacion() {
 
   const SEARCH_FIELDS = [
     { value: 'todos',     label: 'Todo',      placeholder: 'Filtrar actividades…' },
-    { value: 'operario',  label: 'Operario',  placeholder: 'Nombre del operario…' },
+    ...(canManagePlanta() ? [{ value: 'operario', label: 'Operario', placeholder: 'Nombre del operario…' }] : []),
     { value: 'proyecto',  label: 'Proyecto',  placeholder: 'Nombre del proyecto…' },
     { value: 'cliente',   label: 'Cliente',   placeholder: 'Nombre del cliente…' },
   ]
@@ -1166,7 +1168,9 @@ export default function Programacion() {
 
       {/* ── Cabecera ── */}
       <div>
-        <h1 className="text-[20px] font-semibold text-ink">Programación de planta</h1>
+        <h1 className="text-[20px] font-semibold text-ink">
+          {canManagePlanta() ? 'Programación de planta' : 'Mis actividades'}
+        </h1>
         <p className="font-mono text-[11px] text-faint mt-0.5 uppercase tracking-[.06em]">
           {(data || []).length} actividades · {stats.en_proceso} en proceso
         </p>
@@ -1357,7 +1361,7 @@ export default function Programacion() {
             total={(data || []).length}
             enCurso={stats.en_proceso}
             completados={stats.completado}
-            sinOperario={sinOperario}
+            sinOperario={canManagePlanta() ? sinOperario : undefined}
           />
 
           {vista === 'kanban' ? (

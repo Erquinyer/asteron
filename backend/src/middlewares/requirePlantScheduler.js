@@ -11,6 +11,10 @@ export const ROLES_PROGRAMACION = [
   'Administrador Sistema',
 ]
 
+// Quien programa ve toda la planta; los demás roles (el operario) solo ven SUS
+// actividades en las consultas de lectura de programacion_planta.
+export const veTodaLaPlanta = (req) => ROLES_PROGRAMACION.includes(req.user?.rol)
+
 export const requirePlantScheduler = (req, res, next) => {
   if (!ROLES_PROGRAMACION.includes(req.user?.rol)) {
     return res.status(403).json({
