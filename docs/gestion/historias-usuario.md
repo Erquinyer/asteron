@@ -299,6 +299,7 @@
 3. El estado cambia a 'Finalizado' al llegar al 100%.
 4. Debe registrar fecha y hora de la actualización.
 5. El operario solo puede actualizar sus propias actividades.
+6. El operario solo ve sus propias actividades; las de otros operarios no aparecen (SC-03).
 
 ## HU-20 Cancelar Actividad
 

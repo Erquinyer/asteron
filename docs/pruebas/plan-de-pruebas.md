@@ -19,7 +19,7 @@ Verificar que el sistema completo (frontend, API y base de datos) cumple los req
 | Módulo | Qué se prueba | Por qué es crítico |
 |---|---|---|
 | **Autenticación y sesión** | Login, JWT, rutas protegidas, recuperación de clave, rate limit | Toda la seguridad depende de esto |
-| **Permisos (RBAC)** | Acceso por rol a módulos y acciones (crear, editar, eliminar) en el servidor | Un operario no debe poder escribir donde no le corresponde |
+| **Permisos (RBAC)** | Acceso por rol a módulos y acciones (crear, editar, eliminar) en el servidor | Un operario no debe poder escribir donde no le corresponde ni ver las actividades de otros operarios (SC-03) |
 | **Programación de planta** | Reglas de turno: no-backdating, disponibilidad de operario y máquina, fase y equipo requerido, estados, avance, corrección de tiempos | **Módulo crítico del negocio**: es lo que reemplaza la planilla manual de la planta |
 | **Proyectos y fases** | Avance por fase, fases por ítem, cálculo automático desde Programación | Es el seguimiento que ve la gerencia |
 | **Clientes, pedidos, maquinaria, mantenimientos** | CRUD completo, validaciones, errores de datos (duplicados, longitudes) | Datos maestros del sistema |
