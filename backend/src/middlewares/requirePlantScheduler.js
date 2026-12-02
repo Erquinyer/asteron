@@ -3,7 +3,8 @@ import { requireAccion } from './requireModulo.js'
 
 // El líder de planta y la coordinación de producción crean, editan, cancelan y
 // eliminan turnos de planta. El operario asignado solo puede iniciar y completar
-// SUS actividades (al iniciar elige el equipo que va a usar): requireEstadoTurno.
+// SUS actividades (al iniciar elige el equipo que va a usar): requireEstadoTurno,
+// y ajustar su avance mientras están en curso (SC-04): requireAvanceTurno.
 export const ROLES_PROGRAMACION = [
   'Coordinador de Planta',
   'Coordinador de Producción',
@@ -56,6 +57,27 @@ export const requireEstadoTurno = async (req, res, next) => {
     next()
   } catch (err) {
     console.error('[requireEstadoTurno]', err)
+    res.status(500).json({ message: 'Error interno del servidor' })
+  }
+}
+
+// PATCH /:id/avance. Coordinación: con la acción "editar", como siempre. Operario
+// asignado: solo el avance de SUS actividades (SC-04). Que la actividad esté en
+// curso lo valida el controlador (400), igual para todos.
+export const requireAvanceTurno = async (req, res, next) => {
+  if (ROLES_PROGRAMACION.includes(req.user?.rol)) {
+    return requireAccion('programacion', 'editar')(req, res, next)
+  }
+  try {
+    const [[turno]] = await pool.query(
+      'SELECT id_operario FROM programacion_planta WHERE id_programacion = ?', [req.params.id])
+    if (!turno) return res.status(404).json({ message: 'Registro no encontrado' })
+    if (turno.id_operario !== req.user?.id) {
+      return res.status(403).json({ message: 'Solo puedes ajustar el avance de tus propias actividades' })
+    }
+    next()
+  } catch (err) {
+    console.error('[requireAvanceTurno]', err)
     res.status(500).json({ message: 'Error interno del servidor' })
   }
 }

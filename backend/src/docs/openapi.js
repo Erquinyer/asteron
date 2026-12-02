@@ -604,6 +604,7 @@ const paths = {
     patch: op('Programación', 'Ajustar el avance de un turno en proceso', {
       params: [pathId()], errores: [400, 404],
       body: { type: 'object', required: ['porcentaje_avance'], properties: { porcentaje_avance: { type: 'integer', minimum: 0, maximum: 99 } } },
+      description: 'Coordinación de planta con la acción `editar`, o el operario asignado solo en sus propias actividades (SC-04; 403 si es de otro). El 100 % se reserva para completar.',
     }),
   },
   '/programacion/{id}/tiempos': {

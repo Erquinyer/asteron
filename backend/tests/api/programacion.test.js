@@ -315,3 +315,67 @@ describe('PATCH /api/programacion/:id/estado — el operario inicia y completa S
     expect(pool.query).not.toHaveBeenCalled()
   })
 })
+
+describe('PATCH /api/programacion/:id/avance — el operario ajusta el avance de SUS actividades (SC-04)', () => {
+  const tokenOperario = (id = 5) => firmarToken({ id, correo: 'soldador1@macromet.com.co', rol: 'Operario' })
+  const responder = (reglas) => async (sql) => (reglas.find(([f]) => sql.includes(f)) || [null, [[]]])[1]
+  const duenoDelTurno = (id_operario) => ['SELECT id_operario FROM programacion_planta', [[{ id_operario }]]]
+  const turnoEnCurso = ['SELECT estado, id_fase_proyecto FROM programacion_planta', [[{ estado: 'en_proceso', id_fase_proyecto: null }]]]
+  const actualizacion = () => pool.query.mock.calls.find(([sql]) => sql.startsWith('UPDATE programacion_planta SET porcentaje_avance'))
+
+  beforeEach(() => vi.resetAllMocks())
+
+  it('200: el operario guarda el avance de su actividad en curso', async () => {
+    pool.query.mockImplementation(responder([duenoDelTurno(5), turnoEnCurso]))
+
+    const res = await request(app).patch('/api/programacion/50/avance')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ porcentaje_avance: 60 })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ message: 'Avance actualizado', porcentaje_avance: 60 })
+    expect(actualizacion()[1]).toEqual([60, '50'])
+  })
+
+  it('403 si la actividad es de otro operario, sin tocar el avance', async () => {
+    pool.query.mockImplementation(responder([duenoDelTurno(8), turnoEnCurso]))
+
+    const res = await request(app).patch('/api/programacion/50/avance')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ porcentaje_avance: 60 })
+
+    expect(res.status).toBe(403)
+    expect(res.body.message).toMatch(/tus propias actividades/)
+    expect(actualizacion()).toBeUndefined()
+  })
+
+  it('404 si la actividad no existe', async () => {
+    pool.query.mockImplementation(responder([]))
+
+    const res = await request(app).patch('/api/programacion/999/avance')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ porcentaje_avance: 60 })
+
+    expect(res.status).toBe(404)
+  })
+
+  it('400 si su actividad todavía no está en curso', async () => {
+    pool.query.mockImplementation(responder([
+      duenoDelTurno(5),
+      ['SELECT estado, id_fase_proyecto FROM programacion_planta', [[{ estado: 'programado', id_fase_proyecto: null }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/avance')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ porcentaje_avance: 60 })
+
+    expect(res.status).toBe(400)
+    expect(actualizacion()).toBeUndefined()
+  })
+
+  it('la coordinación sigue necesitando la acción "editar"', async () => {
+    pool.query.mockImplementation(responder([['acciones_modulo', [[]]]]))
+
+    const res = await request(app).patch('/api/programacion/50/avance')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`).send({ porcentaje_avance: 60 })
+
+    expect(res.status).toBe(403)
+    expect(pool.query.mock.calls.some(([sql]) => sql.includes('SELECT id_operario FROM programacion_planta'))).toBe(false)
+  })
+})

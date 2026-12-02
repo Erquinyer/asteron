@@ -26,6 +26,7 @@ DAVID ESTEBAN ALEJO BARACALDO
 |---|---|---|
 | 1.0 | Marzo 2026 | Análisis y diseño inicial: FastAPI, PostgreSQL y 5 módulos. |
 | 2.0 | 1 dic 2026 | Actualizado al sistema construido: React + Node.js/Express + MySQL, 12 módulos, 25 tablas, roles reales de Macromet, requisitos RF/RNF con su estado, casos de uso y diagramas actuales. |
+| 2.2 | 2 dic 2026 | SC-04: el operario ajusta el avance de sus actividades en curso (CU-11). |
 | 2.1 | 2 dic 2026 | SC-03: el operario solo ve sus propias actividades (nuevo CU-18, actores y diagrama de casos de uso actualizados). |
 
 # INTRODUCCIÓN
@@ -878,7 +879,7 @@ flowchart LR
 | CU-08 | Cambiar el estado de una fase | Coordinadores, responsable de la fase | Lista o Kanban: pendiente → en curso → completada | Una fase de planta sin actividades no pasa a "en curso"; el historial queda registrado |
 | CU-09 | Programar actividad | Coordinadores | Asigna operario, máquina, fase y fecha | Ver el detalle abajo |
 | CU-10 | Importar programación | Coordinadores | Carga actividades desde Excel o CSV | Las mismas reglas de CU-09, fila por fila |
-| CU-11 | Iniciar y completar actividad | Operario (solo las suyas), Coordinadores | Al **iniciar**, el operario responde "¿Qué herramientas vas a usar?": busca, filtra por categoría y elige **una o varias**; luego completa | Al menos una herramienta de la categoría de la fase; todas usables y libres (se bloquean en una transacción; máximo 10); el servidor toma la hora y calcula el tiempo real; el avance de la fase se recalcula solo. Ver [`../cambios/equipo-al-iniciar.md`](../cambios/equipo-al-iniciar.md) y [`../cambios/varias-herramientas.md`](../cambios/varias-herramientas.md) |
+| CU-11 | Iniciar, ajustar el avance y completar actividad | Operario (solo las suyas), Coordinadores | Al **iniciar**, el operario responde "¿Qué herramientas vas a usar?": busca, filtra por categoría y elige **una o varias**; mientras está en curso **ajusta el avance** (SC-04); luego completa | Al menos una herramienta de la categoría de la fase; todas usables y libres (se bloquean en una transacción; máximo 10); el servidor toma la hora y calcula el tiempo real; el avance de la fase se recalcula solo. El avance va de 0 a 99 % (el 100 % es completar) y solo en actividades en curso. Ver [`../cambios/equipo-al-iniciar.md`](../cambios/equipo-al-iniciar.md), [`../cambios/varias-herramientas.md`](../cambios/varias-herramientas.md) y [`../cambios/avance-operario.md`](../cambios/avance-operario.md) |
 | CU-12 | Corregir tiempos | Coordinadores con permiso de edición | Ajusta la hora de inicio o fin de una actividad completada | Motivo obligatorio, sin solapar otras actividades del operario; queda registrado en `correcciones_tiempo` |
 | CU-13 | Registrar mantenimiento | Jefe de Almacén, Coord. Planta | Programar o registrar un mantenimiento | Uno programado no puede tener fecha pasada; el correctivo detiene la máquina cuando se realiza |
 | CU-14 | Subir evidencia fotográfica | Operario de la actividad, responsable de la fase, Coordinadores | Foto ligada a proyecto, fase o actividad | Solo JPG, PNG o WEBP de hasta 5 MB, validados por su contenido y no por la extensión |

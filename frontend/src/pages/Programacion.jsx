@@ -702,7 +702,8 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
               <CorreccionTiempos item={item} onCorregido={onCorregido} />
             )}
 
-            {isLive && canManagePlanta() && (
+            {/* Avance: la coordinación o el operario en las suyas (SC-04, requireAvanceTurno) */}
+            {isLive && puedeOperar(item) && (
               <div className="bg-surface2 rounded-[11px] p-4">
                 <div className="flex items-center justify-between mb-2">
                   <p className="font-mono text-[9px] font-semibold uppercase

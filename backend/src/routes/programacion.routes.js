@@ -4,7 +4,7 @@ import {
   getAll, getOcupados, getByFase, create, update, updateEstado, updateAvance, remove,
   getPlantilla, importar, previsualizarImportar, corregirTiempos, getCorrecciones, getEquipos,
 } from '../controllers/programacion.controller.js'
-import { requirePlantScheduler, requireEstadoTurno } from '../middlewares/requirePlantScheduler.js'
+import { requirePlantScheduler, requireEstadoTurno, requireAvanceTurno } from '../middlewares/requirePlantScheduler.js'
 import { requireModulo, requireAccion } from '../middlewares/requireModulo.js'
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } })
@@ -26,7 +26,8 @@ router.put('/:id',            editar, update)
 // Iniciar y completar también los hace el operario asignado (ver requireEstadoTurno)
 router.patch('/:id/estado',   requireEstadoTurno, updateEstado)
 router.get('/:id/equipos',    lectura, getEquipos)
-router.patch('/:id/avance',   editar, updateAvance)
+// El avance también lo ajusta el operario asignado, solo en las suyas (SC-04)
+router.patch('/:id/avance',   requireAvanceTurno, updateAvance)
 router.patch('/:id/tiempos',  editar, corregirTiempos)
 router.get('/:id/correcciones', lectura, getCorrecciones)
 router.delete('/:id',         eliminar, remove)
