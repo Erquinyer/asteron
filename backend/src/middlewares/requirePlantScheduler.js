@@ -1,6 +1,9 @@
-// Solo el líder de planta y la coordinación de producción crean, inician y
-// finalizan turnos de planta (fases "Corte" → "Pintura y acabados"); el operario
-// asignado conserva acceso de solo lectura a su turno del día.
+import pool from '../config/db.js'
+import { requireAccion } from './requireModulo.js'
+
+// El líder de planta y la coordinación de producción crean, editan, cancelan y
+// eliminan turnos de planta. El operario asignado solo puede iniciar y completar
+// SUS actividades (al iniciar elige el equipo que va a usar): requireEstadoTurno.
 export const ROLES_PROGRAMACION = [
   'Coordinador de Planta',
   'Coordinador de Producción',
@@ -15,4 +18,40 @@ export const requirePlantScheduler = (req, res, next) => {
     })
   }
   next()
+}
+
+const SIN_PERMISO_PLANTA = {
+  message: 'Solo el líder de planta o la coordinación de producción pueden gestionar la programación',
+}
+// Transiciones que el operario hace sobre su propia actividad: estado requerido antes
+const TRANSICIONES_OPERARIO = { en_proceso: 'programado', completado: 'en_proceso' }
+
+// PATCH /:id/estado. Coordinación: como siempre (cancelar exige "eliminar"; lo
+// demás, "editar"). Operario asignado: solo iniciar una actividad programada o
+// completar una en curso, y nunca la de otra persona.
+export const requireEstadoTurno = async (req, res, next) => {
+  const estado = req.body?.estado
+  if (ROLES_PROGRAMACION.includes(req.user?.rol)) {
+    return requireAccion('programacion', estado === 'cancelado' ? 'eliminar' : 'editar')(req, res, next)
+  }
+  const estadoPrevio = TRANSICIONES_OPERARIO[estado]
+  if (!estadoPrevio) return res.status(403).json(SIN_PERMISO_PLANTA)
+  try {
+    const [[turno]] = await pool.query(
+      'SELECT id_operario, estado FROM programacion_planta WHERE id_programacion = ?', [req.params.id])
+    if (!turno) return res.status(404).json({ message: 'Registro no encontrado' })
+    if (turno.id_operario !== req.user?.id) {
+      return res.status(403).json({ message: 'Solo puedes iniciar o completar tus propias actividades' })
+    }
+    if (turno.estado !== estadoPrevio) {
+      return res.status(409).json({
+        message: estado === 'en_proceso' ? 'Solo se puede iniciar una actividad programada'
+                                         : 'Solo se puede completar una actividad que ya inició',
+      })
+    }
+    next()
+  } catch (err) {
+    console.error('[requireEstadoTurno]', err)
+    res.status(500).json({ message: 'Error interno del servidor' })
+  }
 }

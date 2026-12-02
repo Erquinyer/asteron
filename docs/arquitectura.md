@@ -49,7 +49,7 @@ En desarrollo no hay Caddy: el frontend corre en `http://localhost:5173` (Vite) 
 
 ## 2. Recorrido de una petición
 
-Por ejemplo, un líder de planta inicia una actividad (`PATCH /api/programacion/:id/estado`):
+Por ejemplo, un operario inicia su actividad eligiendo el equipo (`PATCH /api/programacion/:id/estado` con `{ estado: 'en_proceso', id_maquina }`):
 
 ```mermaid
 sequenceDiagram
@@ -63,7 +63,7 @@ sequenceDiagram
     U->>A: iniciar actividad
     A->>E: PATCH con Authorization: Bearer (token JWT)
     E->>E: verifyToken (401 si el token no sirve)
-    E->>E: requireAccion('programacion', 'editar') (403 si el rol no puede)
+    E->>E: requireEstadoTurno (403 si no es coordinación ni el operario de la actividad)
     E->>C: updateEstado
     C->>M: UPDATE ... hora_inicio = ? (hora tomada de Node, zona America/Bogota)
     C->>M: recalcula el avance de la fase

@@ -16,8 +16,17 @@ import EmptyState  from '../components/ui/EmptyState'
 import FieldFilter from '../components/ui/FieldFilter'
 import TurnoModal    from '../components/programacion/TurnoModal'
 import ImportarModal from '../components/programacion/ImportarModal'
+import IniciarActividadModal from '../components/programacion/IniciarActividadModal'
 import toast      from 'react-hot-toast'
 import { clicConTeclado } from '../utils/teclado'
+
+// Iniciar y completar: la coordinación de planta con cualquier actividad y el
+// operario con las suyas (el backend lo valida en requireEstadoTurno).
+const puedeOperar = (item) =>
+  canManagePlanta() || (item.id_operario != null && item.id_operario === getUser()?.id_usuario)
+
+// Si la fase usa equipo (o la actividad no tiene fase), al iniciar se pregunta cuál
+const preguntaEquipo = (item) => !item.id_fase_proyecto || item.categoria_equipo != null
 
 // ── Helpers de fecha ──────────────────────────────────────────────────────────
 // Componentes locales, no toISOString(): esa convierte a UTC y en zonas
@@ -245,7 +254,9 @@ function ActivityRow({ item, onClick, onIniciar, onCompletar, onEditar, onCancel
       <div className="hidden sm:flex items-center gap-1.5 w-[150px] shrink-0">
         <Wrench size={12} className="text-faint shrink-0" />
         <span className="text-[12px] text-muted truncate">
-          {item.maquina_codigo ? `${item.maquina} · ${item.maquina_codigo}` : item.maquina}
+          {item.maquina
+            ? (item.maquina_codigo ? `${item.maquina} · ${item.maquina_codigo}` : item.maquina)
+            : preguntaEquipo(item) && item.estado === 'programado' ? 'La elige el operario' : 'Sin equipo'}
         </span>
       </div>
 
@@ -271,8 +282,8 @@ function ActivityRow({ item, onClick, onIniciar, onCompletar, onEditar, onCancel
 
       <StateBadge estado={item.estado} />
 
-      {/* Acciones — solo líder de planta / coordinación de producción */}
-      {!isDone && canManagePlanta() && (
+      {/* Acciones — coordinación de planta; el operario solo ve Iniciar / Completar en las suyas */}
+      {!isDone && puedeOperar(item) && (
         <div className="flex items-center gap-1.5 ml-auto" onClick={e => e.stopPropagation()}>
           {item.estado === 'programado' && canDo('programacion', 'editar') && (
             <button aria-label={`Editar la actividad de ${item.operario || 'sin operario'}`}
@@ -657,7 +668,9 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
                 <p className="font-mono text-[9px] font-semibold uppercase
                   tracking-[.08em] text-faint mb-1">Máquina / Equipo</p>
                 <p className="text-[13px] font-medium text-ink">
-                  {item.maquina_codigo ? `[${item.maquina_codigo}] ` : ''}{item.maquina}
+                  {item.maquina
+                    ? <>{item.maquina_codigo ? `[${item.maquina_codigo}] ` : ''}{item.maquina}</>
+                    : preguntaEquipo(item) && item.estado === 'programado' ? 'La elige el operario al iniciar' : 'Sin equipo'}
                 </p>
               </div>
               <div>
@@ -751,9 +764,9 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
             )}
           </div>
 
-          {/* Footer actions — solo líder de planta / coordinación de producción */}
+          {/* Footer actions — coordinación de planta; el operario inicia y completa las suyas */}
           <div className="px-6 py-4 border-t border-border bg-surface2">
-            {!isDone && canManagePlanta() ? (
+            {!isDone && puedeOperar(item) ? (
               <div className="flex gap-3">
                 {item.estado === 'programado' && canDo('programacion', 'editar') && (
                   <button aria-label="Editar actividad"
@@ -796,7 +809,7 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
                     {loadingAction ? 'Iniciando…' : 'Iniciar actividad'}
                   </button>
                 )}
-                <button
+                {(canManagePlanta() || isLive) && <button
                   onClick={() => setShowConfirm(true)} disabled={loadingAction}
                   className="flex-1 h-10 flex items-center justify-center gap-2
                     bg-success/10 hover:bg-success/20 text-success disabled:opacity-50
@@ -805,7 +818,7 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
                 >
                   <Check size={14} />
                   Marcar completada
-                </button>
+                </button>}
               </div>
             ) : (
               <button onClick={onClose}
@@ -951,6 +964,7 @@ export default function Programacion() {
   // Grupos abiertos manualmente (por defecto todos colapsados; al buscar se
   // autoexpanden los que tengan coincidencias, sin tocar este estado).
   const [expandedGroups,  setExpandedGroups]  = useState(new Set())
+  const [iniciando,       setIniciando]       = useState(null) // actividad que espera la elección de equipo
   // Llega desde ProyectoDetalle.jsx ("Ver en Programación" / "Actividades en
   // curso") con ?proyecto=X y, opcionalmente, ?tab=en_proceso — mismo patrón
   // que ?nuevo=1&id_pedido=X en Proyectos.jsx. Como la vista abre en hoy y el
@@ -1011,13 +1025,22 @@ export default function Programacion() {
   const hoyISO  = toISO(new Date())
   const hoyEnRango = hoyISO >= rango.desde && hoyISO <= rango.hasta
 
-  const handleIniciar = async (item) => {
+  // Iniciar: si la fase usa equipo, primero se pregunta cuál (IniciarActividadModal)
+  const handleIniciar = (item) => {
+    if (preguntaEquipo(item)) { setIniciando(item); return }
+    iniciarCon(item, undefined)
+  }
+
+  const iniciarCon = async (item, id_maquina) => {
     try {
-      await updateEstadoTurno(item.id_programacion, { estado: 'en_proceso' })
+      await updateEstadoTurno(item.id_programacion,
+        id_maquina === undefined ? { estado: 'en_proceso' } : { estado: 'en_proceso', id_maquina })
       toast.success('Actividad iniciada')
       refresh()
+      return true
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error al iniciar')
+      return false
     }
   }
 
@@ -1416,6 +1439,14 @@ export default function Programacion() {
           onDelete={handleDelete}
           onAvance={handleAvance}
           onCorregido={() => { setSelectedItem(null); refresh() }}
+        />
+      )}
+
+      {iniciando && (
+        <IniciarActividadModal
+          item={iniciando}
+          onConfirmar={iniciarCon}
+          onClose={() => setIniciando(null)}
         />
       )}
 
