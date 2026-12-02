@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
+import { firmarToken } from '../../src/utils/token.js'
 
 // Capa API — módulo Reportes (RF-16, RF-29, RF-30): agregación de horas, avance y
 // mantenimientos, y exportación real a Excel/PDF (exceljs y pdfkit, sin simular).
@@ -12,7 +12,7 @@ process.env.JWT_SECRET = 'secreto-de-pruebas'
 const { default: app }  = await import('../../src/app.js')
 const { default: pool } = await import('../../src/config/db.js')
 
-const token = jwt.sign({ id: 3, correo: 'coordinador@macromet.com.co', rol: 'Coordinador de Planta' }, process.env.JWT_SECRET)
+const token = firmarToken({ id: 3, correo: 'coordinador@macromet.com.co', rol: 'Coordinador de Planta' })
 const consultar = (url) => request(app).get(url).set('Authorization', `Bearer ${token}`)
 
 // Lee la descarga como Buffer para revisar la firma del archivo

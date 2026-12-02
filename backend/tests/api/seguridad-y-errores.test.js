@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken'
+import { firmarToken } from '../../src/utils/token.js'
 import request from 'supertest'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import pool from '../../src/config/db.js'
@@ -15,7 +16,7 @@ vi.mock('../../src/config/db.js', () => ({ default: { query: vi.fn(), getConnect
 vi.mock('../../src/utils/bitacora.js', () => ({ fotoUsuario: vi.fn(), fotoMaquina: vi.fn(), registrarBitacora: vi.fn() }))
 
 const SECRETO = 'secreto-de-pruebas'
-const tokenDe = (rol, opciones = {}) => jwt.sign({ id: 1, correo: 'x@macromet.com.co', rol }, SECRETO, opciones)
+const tokenDe = (rol, opciones = {}) => firmarToken({ id: 1, correo: 'x@macromet.com.co', rol }, opciones, SECRETO)
 const conToken = (peticion, rol) => peticion.set('Authorization', `Bearer ${tokenDe(rol)}`)
 
 // Busca entre las consultas hechas a la BD si alguna inserta usuarios
@@ -43,7 +44,9 @@ describe('Autenticación: rutas protegidas sin un token válido (401)', () => {
   })
 
   it.each([
-    ['firmado con otro secreto', () => jwt.sign({ id: 1, rol: 'Gerente General' }, 'otro-secreto')],
+    ['cifrado con otro secreto', () => firmarToken({ id: 1, rol: 'Gerente General' }, {}, 'otro-secreto')],
+    // Un JWT firmado con el secreto correcto pero sin cifrar ya no se acepta
+    ['JWT sin cifrar', () => jwt.sign({ id: 1, rol: 'Gerente General' }, SECRETO)],
     ['expirado', () => tokenDe('Gerente General', { expiresIn: -60 })],
     ['que no es un JWT', () => 'esto-no-es-un-token'],
   ])('debe responder 401 con un token %s', async (_caso, crearToken) => {

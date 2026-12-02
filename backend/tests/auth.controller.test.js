@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
+import { verificarToken } from '../src/utils/token.js'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import pool from '../src/config/db.js'
 import { login } from '../src/controllers/auth.controller.js'
@@ -57,7 +57,10 @@ describe('login', () => {
       modulos: ['proyectos', 'pedidos'],
       acciones: { proyectos: ['crear', 'editar'], pedidos: ['ver'] },
     })
-    expect(jwt.verify(user.token, SECRETO)).toMatchObject({ id: 1, rol: 'Administrador Sistema' })
+    // El token viaja cifrado en hexadecimal: no tiene las 3 partes legibles de un JWT
+    expect(user.token).toMatch(/^[0-9a-f]+$/)
+    expect(user.token.split('.')).toHaveLength(1)
+    expect(verificarToken(user.token, SECRETO)).toMatchObject({ id: 1, rol: 'Administrador Sistema' })
   })
 
   it.each([

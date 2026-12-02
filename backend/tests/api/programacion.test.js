@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
+import { firmarToken } from '../../src/utils/token.js'
 
 // Capa API — ángulo: el recurso principal del módulo Programación, con
 // toda su regla de negocio (validarTurnoInterno/crearTurnoInterno), la
@@ -15,9 +15,8 @@ process.env.JWT_SECRET = 'secreto-de-pruebas'
 const { default: app }  = await import('../../src/app.js')
 const { default: pool } = await import('../../src/config/db.js')
 
-const tokenPlantScheduler = () => jwt.sign(
-  { id: 1, correo: 'coordinador@macromet.com.co', rol: 'Coordinador de Planta' },
-  process.env.JWT_SECRET
+const tokenPlantScheduler = () => firmarToken(
+  { id: 1, correo: 'coordinador@macromet.com.co', rol: 'Coordinador de Planta' }
 )
 
 const mañana = () => {

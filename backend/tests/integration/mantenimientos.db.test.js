@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
+import { firmarToken } from '../../src/utils/token.js'
 
 // Semana 6 · Nixon · capa BD — integración de MANTENIMIENTOS contra MySQL real,
 // no un pool simulado. Requiere la BD de pruebas desechable levantada:
@@ -26,9 +26,8 @@ const PREFIJO_CODIGO = 'S6-NX-'
 let idTecnico   // usuario real en la BD: mantenimientos.realizado_por es una llave foránea
 let contador = 0
 
-const token = () => jwt.sign(
-  { id: idTecnico, correo: CORREO_TECNICO, rol: 'Administrador Sistema' },
-  process.env.JWT_SECRET
+const token = () => firmarToken(
+  { id: idTecnico, correo: CORREO_TECNICO, rol: 'Administrador Sistema' }
 )
 
 // mysql2 entrega las columnas DATE como Date a medianoche LOCAL: se lee con los
