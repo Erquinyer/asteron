@@ -71,7 +71,7 @@ export default function PerfilMovil() {
   const salir = () => { logout(); navigate('/m/login', { replace: true }) }
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-9rem)]">
+    <div className="flex flex-col min-h-full">
       <h1 className="text-[28px] font-semibold text-ink mb-5">Perfil</h1>
 
       <div className={`${tarjeta} p-4 flex items-center gap-4 mb-4`}>

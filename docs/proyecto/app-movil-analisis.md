@@ -476,6 +476,8 @@ Fase 1 = operario con conexión. Tres entregas, cada una con su rama, pruebas, d
 
 **La interfaz móvil está activa** (`INTERFAZ_MOVIL_ACTIVA = true` en `plataforma.js`): dentro de la app nativa, el operario entra a `/m` y los demás roles siguen viendo la web. Si una versión sale con un problema, ponerlo en `false` devuelve a todos a la web. En el navegador se prueba en `http://localhost:5173/m/login`.
 
-Diferencias con el diseño de referencia, decididas al programar: el avance va de 0 a 90 % (el 100 % es completar); "Desliza para actualizar" se reemplazó por recarga automática cada minuto y al volver a la app; completar no lleva "Observación" (el API no la guarda al completar) sino una descripción opcional de las fotos.
+**Prueba en un iPhone real (2 dic 2026):** se corrigieron la cámara, el gesto de regresar, "bajar para actualizar" y la barra de pestañas que se movía (detalle en [`app-movil.md`](app-movil.md), sección 3.5).
+
+Diferencias con el diseño de referencia, decididas al programar: el avance va de 0 a 90 % (el 100 % es completar); además de "bajar para actualizar", la lista se recarga cada minuto y al volver a la app; completar no lleva "Observación" (el API no la guarda al completar) sino una descripción opcional de las fotos.
 
 Reglas que se mantienen: la web no cambia; el backend no pierde ninguna validación; los umbrales de cobertura no bajan; cada entrega actualiza `docs/`, `CLAUDE.md` y la guía de estudio.

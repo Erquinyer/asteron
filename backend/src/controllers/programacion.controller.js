@@ -187,6 +187,13 @@ export const verificarEquipos = async (db, { ids, categoria, bloquear = false })
   return null
 }
 
+// Por qué un operario no está disponible: si tiene una actividad en curso (de
+// cualquier fecha) debe terminarla primero; si no, ya tiene una ese día. Lo usan
+// validarTurnoInterno y update, que repiten la misma consulta.
+const mensajeOperarioOcupado = (ocupado) => ocupado.estado === 'en_proceso'
+  ? 'El operario tiene una actividad en curso; debe terminarla antes de programarle otra'
+  : 'El operario ya tiene una actividad asignada ese día'
+
 // Reglas de negocio de un turno (fecha, disponibilidad de operario/máquina ese
 // día, estado de la fase) SIN escribir en la BD — solo lectura. La usan
 // `crearTurnoInterno` antes de insertar y `previsualizarImportar` para el
@@ -220,11 +227,12 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
   }
 
   const [[operarioOcupado]] = await pool.query(
-    `SELECT 1 FROM programacion_planta
-     WHERE id_operario=? AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`,
+    `SELECT estado FROM programacion_planta
+     WHERE id_operario=? AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso')))
+     ORDER BY estado='en_proceso' DESC LIMIT 1`,
     [id_operario, fecha])
   if (operarioOcupado) {
-    return { ok: false, status: 409, message: 'El operario ya tiene una actividad asignada ese día' }
+    return { ok: false, status: 409, message: mensajeOperarioOcupado(operarioOcupado) }
   }
 
   return { ok: true }
@@ -472,12 +480,13 @@ export const update = async (req, res) => {
     }
 
     const [[operarioOcupado]] = await pool.query(
-      `SELECT 1 FROM programacion_planta
+      `SELECT estado FROM programacion_planta
        WHERE id_operario=? AND id_programacion!=?
-         AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`,
+         AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso')))
+       ORDER BY estado='en_proceso' DESC LIMIT 1`,
       [id_operario, id, fecha])
     if (operarioOcupado) {
-      return res.status(409).json({ message: 'El operario ya tiene una actividad asignada ese día' })
+      return res.status(409).json({ message: mensajeOperarioOcupado(operarioOcupado) })
     }
 
     await pool.query(

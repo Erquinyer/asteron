@@ -38,4 +38,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Fotos de evidencia: el botón "Tomar foto" abre la cámara -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>

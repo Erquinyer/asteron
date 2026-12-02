@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { ChevronDown, ClipboardCheck } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -14,6 +14,7 @@ import TarjetaEnCurso from './componentes/TarjetaEnCurso'
 import TarjetaProgramada from './componentes/TarjetaProgramada'
 import SelectorHerramientas from './componentes/SelectorHerramientas'
 import CompletarActividad from './componentes/CompletarActividad'
+import { useActualizarAlDeslizar } from './deslizar'
 
 const mensaje = (err, porDefecto) => err.response?.data?.message || porDefecto
 
@@ -27,6 +28,7 @@ export default function HoyOperario() {
   const [iniciando,   setIniciando]   = useState(null)
   const [completando, setCompletando] = useState(null)
   const [verOtrosDias, setVerOtrosDias] = useState(false)
+  useActualizarAlDeslizar(useCallback(() => Promise.all([refresh(), recargarAlertas?.()]), [refresh, recargarAlertas]))
 
   // Al volver a la app (o a la pestaña) se recarga: pudieron programarle algo
   useEffect(() => {

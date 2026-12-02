@@ -42,3 +42,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return config
     }
 }
+
+// Vista principal de la app: la de Capacitor con el gesto de "regresar"
+// (deslizar desde el borde izquierdo) activado. En la interfaz móvil ese gesto
+// cierra la hoja abierta o vuelve a la pantalla anterior (historial del navegador).
+class AsteronViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        webView?.allowsBackForwardNavigationGestures = true
+    }
+}

@@ -29,6 +29,10 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Asteron usa la cámara para tomar fotos de evidencia del trabajo en planta.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Asteron abre tus fotos para adjuntar evidencia del trabajo en planta.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
