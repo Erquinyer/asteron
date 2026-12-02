@@ -10,7 +10,7 @@ Sigue la historia del proyecto: problema → cómo trabajamos → qué construim
 |---|---|---|---|
 | 1 | **Problema y objetivos de Macromet** (introducción, problema, objetivos, alcance) | [`proyecto/informe-proyecto.md`](proyecto/informe-proyecto.md) | Contexto |
 | 2 | **Cómo trabajamos:** Scrum, sprints e historias de usuario | [`gestion/metodologia-desarrollo.md`](gestion/metodologia-desarrollo.md) → [`gestion/historias-usuario.md`](gestion/historias-usuario.md) | D1 |
-| 3 | **Retrospectivas** con la reflexión sobre las pruebas | [`retrospectivas/sprint-08.md`](retrospectivas/sprint-08.md) → [`retrospectivas/sprint-09.md`](retrospectivas/sprint-09.md) | 2 |
+| 3 | **Sprints y retrospectivas** con la reflexión sobre las pruebas | [Jira: sprints 8, 9 y 10](https://asteron-macromet.atlassian.net/jira/software/projects/SCRUM/boards/1) (retrospectivas SCRUM-24 y SCRUM-25) + [`retrospectivas/`](retrospectivas/README.md) | 2 |
 | 4 | **Visión de cierre:** qué queda en T6 y qué pasa a T7 | [`vision-cierre-t6.md`](vision-cierre-t6.md) | 1 |
 | 5 | **Requisitos cumplidos:** RF 30/30, total 49/52 | [`requisitos/lista-chequeo-requisitos.md`](requisitos/lista-chequeo-requisitos.md) | Contexto |
 | 6 | **Arquitectura** y responsabilidad del 4.° backend | [`arquitectura.md`](arquitectura.md) | 3, 5 |
@@ -18,7 +18,7 @@ Sigue la historia del proyecto: problema → cómo trabajamos → qué construim
 | 8 | **Plan de pruebas** y ambiente separado | [`pruebas/plan-de-pruebas.md`](pruebas/plan-de-pruebas.md) | 7 |
 | 9 | **Matriz de casos** (47, positivos y negativos) | [`pruebas/matriz-casos-prueba.md`](pruebas/matriz-casos-prueba.md) | 8 |
 | 10 | **Pruebas automatizadas:** cobertura y colección Postman | `cd backend && pnpm test:coverage` + [`pruebas/README.md`](pruebas/README.md) (Newman) | 9 |
-| 11 | **Reporte de ejecución y defectos** con ciclo detectar → corregir → verificar | [`pruebas/reporte-ejecucion.md`](pruebas/reporte-ejecucion.md) + issues de GitHub con la etiqueta `bug` | 10, 11 |
+| 11 | **Reporte de ejecución y defectos** con ciclo detectar → corregir → verificar | [Jira: tablero Asteron](https://asteron-macromet.atlassian.net/jira/software/projects/SCRUM/boards/1) (defectos tipo *Error*, sprints 8–10) + [`pruebas/reporte-ejecucion.md`](pruebas/reporte-ejecucion.md) | 10, 11 |
 | 12 | **Documentación:** README, Swagger y commits | [`../README.md`](../README.md#pruebas), `http://localhost:3000/api/docs`, `git log --oneline` | 12, 13 |
 | 13 | **Deuda técnica** y reflexión de los 4 backends | [`deuda-tecnica.md`](deuda-tecnica.md) | 15 |
 
