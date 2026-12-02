@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs'
 import pool from '../config/db.js'
 import { esFechaPasada, hoyISO, fechaColumnaISO } from '../utils/dates.js'
 import { ErrorApp, responderError } from '../utils/errores.js'
+import { columnasEquipos } from '../utils/equiposActividad.js'
 import {
   leerFilas, cargarContexto, resolverFila, valoresParaMostrar, COLUMNAS_PLANTILLA,
   crearRegistroSimulado, estaOcupadoSimulado, marcarOcupadoSimulado,
@@ -49,12 +50,13 @@ export const recomputeFase = async (id_fase_proyecto) => {
 export const getOcupados = async (req, res) => {
   const { fecha } = req.query
   try {
+    const condicion = fecha
+      ? `pp.estado = 'en_proceso' OR (pp.fecha = ? AND pp.estado IN ('programado','en_proceso'))`
+      : `pp.estado = 'en_proceso'`
     const [rows] = await pool.query(
-      fecha
-        ? `SELECT id_operario, id_maquina FROM programacion_planta
-           WHERE estado = 'en_proceso'
-              OR (fecha = ? AND estado IN ('programado','en_proceso'))`
-        : `SELECT id_operario, id_maquina FROM programacion_planta WHERE estado = 'en_proceso'`,
+      `SELECT pp.id_operario, pe.id_maquina FROM programacion_planta pp
+       LEFT JOIN programacion_equipos pe ON pe.id_programacion = pp.id_programacion
+       WHERE ${condicion}`,
       fecha ? [fecha] : [])
     res.json({
       operarios: [...new Set(rows.map(r => r.id_operario).filter(Boolean))],
@@ -92,15 +94,13 @@ export const getAll = async (req, res) => {
   try {
     const [rows] = await pool.query(`
       SELECT pp.*,
-             u.nombre  AS operario,
-             m.nombre  AS maquina,  m.codigo AS maquina_codigo,
+             u.nombre  AS operario,${columnasEquipos()},
              pr.nombre AS proyecto,
              cl.nombre AS cliente,
              fe.nombre AS fase_nombre, fe.categoria_equipo,
              dp.producto AS item_producto
       FROM programacion_planta pp
       LEFT JOIN usuarios       u  ON pp.id_operario      = u.id_usuario
-      LEFT JOIN maquinaria     m  ON pp.id_maquina       = m.id_maquina
       LEFT JOIN proyectos      pr ON pp.id_proyecto      = pr.id_proyecto
       LEFT JOIN pedidos        pe ON pr.id_pedido        = pe.id_pedido
       LEFT JOIN clientes       cl ON pe.id_cliente       = cl.id_cliente
@@ -124,11 +124,9 @@ export const getByFase = async (req, res) => {
     const [rows] = await pool.query(`
       SELECT pp.id_programacion, pp.fecha, pp.estado, pp.porcentaje_avance,
              pp.tiempo_estimado, pp.tiempo_real, pp.observaciones,
-             u.nombre AS operario,
-             m.nombre AS maquina, m.codigo AS maquina_codigo
+             u.nombre AS operario,${columnasEquipos()}
       FROM programacion_planta pp
       LEFT JOIN usuarios   u ON pp.id_operario = u.id_usuario
-      LEFT JOIN maquinaria m ON pp.id_maquina  = m.id_maquina
       WHERE pp.id_fase_proyecto = ?
       ORDER BY pp.fecha DESC,
                FIELD(pp.estado,'en_proceso','programado','completado','cancelado')`,
@@ -155,18 +153,28 @@ export const reglaEquipo = (fase) => ({
   categoria: fase?.categoria_equipo ?? null,
 })
 
-// Que el equipo exista, se pueda usar y sea de la categoría de la fase. Con
-// `bloquear` (dentro de una transacción) toma la fila con FOR UPDATE: si dos
-// operarios eligen el mismo equipo a la vez, el segundo espera y ve el primero.
-export const verificarEquipo = async (db, { id_maquina, categoria, bloquear = false }) => {
-  const [[equipo]] = await db.query(
-    `SELECT categoria, estado FROM maquinaria WHERE id_maquina = ?${bloquear ? ' FOR UPDATE' : ''}`, [id_maquina])
-  if (!equipo) return { status: 404, message: 'El equipo indicado no existe' }
-  if (!ESTADOS_EQUIPO_USABLE.includes(equipo.estado)) {
-    return { status: 409, message: `Ese equipo no se puede usar: está ${ESTADO_EQUIPO_TEXTO[equipo.estado] || equipo.estado}` }
+const CATEGORIA_TEXTO = {
+  maquinaria_pesada: 'maquinaria pesada', equipo_mig: 'equipo de soldadura MIG', herramienta_electrica: 'herramienta eléctrica',
+}
+export const MAX_EQUIPOS = 10
+
+// Equipos elegidos al iniciar (SC-02: pueden ser varios). Todos deben existir y
+// estar usables; si la fase exige una categoría, al menos uno debe ser de ella
+// (los demás pueden ser de cualquiera, p. ej. una pulidora en Soldadura). Con
+// `bloquear` (dentro de una transacción) toma las filas con FOR UPDATE, en orden
+// de id para que dos inicios simultáneos no se bloqueen mutuamente: el segundo
+// espera y luego ve los equipos ocupados.
+export const verificarEquipos = async (db, { ids, categoria, bloquear = false }) => {
+  const [equipos] = await db.query(
+    `SELECT id_maquina, nombre, categoria, estado FROM maquinaria
+     WHERE id_maquina IN (?) ORDER BY id_maquina${bloquear ? ' FOR UPDATE' : ''}`, [ids])
+  if (equipos.length !== ids.length) return { status: 404, message: 'Uno de los equipos indicados no existe' }
+  const noUsable = equipos.find(e => !ESTADOS_EQUIPO_USABLE.includes(e.estado))
+  if (noUsable) {
+    return { status: 409, message: `${noUsable.nombre} no se puede usar: está ${ESTADO_EQUIPO_TEXTO[noUsable.estado] || noUsable.estado}` }
   }
-  if (categoria && equipo.categoria !== categoria) {
-    return { status: 400, message: 'Ese equipo no es de la categoría que exige la fase' }
+  if (categoria && !equipos.some(e => e.categoria === categoria)) {
+    return { status: 400, message: `Esta fase necesita al menos un equipo de ${CATEGORIA_TEXTO[categoria] || categoria}` }
   }
   return null
 }
@@ -219,26 +227,25 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
 // (backend/src/utils/importProgramacion.js) — así ambos caminos quedan
 // siempre en sincro. Devuelve { ok: true, turno } o { ok: false, status, message }.
 export const crearTurnoInterno = async (datos) => {
-  const { fecha, id_operario, id_maquina, id_proyecto, id_fase_proyecto, tiempo_estimado, observaciones } = datos
+  const { fecha, id_operario, id_proyecto, id_fase_proyecto, tiempo_estimado, observaciones } = datos
 
   const validacion = await validarTurnoInterno(datos)
   if (!validacion.ok) return validacion
 
   const [result] = await pool.query(
-    `INSERT INTO programacion_planta (fecha, id_operario, id_maquina, id_proyecto, id_fase_proyecto, tiempo_estimado, estado, porcentaje_avance, observaciones)
-     VALUES (?,?,?,?,?,?,?,?,?)`,
-    [fecha, id_operario, null, id_proyecto || null,
+    `INSERT INTO programacion_planta (fecha, id_operario, id_proyecto, id_fase_proyecto, tiempo_estimado, estado, porcentaje_avance, observaciones)
+     VALUES (?,?,?,?,?,?,?,?)`,
+    [fecha, id_operario, id_proyecto || null,
      id_fase_proyecto || null, tiempo_estimado || 480, 'programado', 0, observaciones || null])
 
   if (id_fase_proyecto) await recomputeFase(id_fase_proyecto)
 
   const [[turno]] = await pool.query(`
-    SELECT pp.*, u.nombre AS operario, m.nombre AS maquina, m.codigo AS maquina_codigo,
+    SELECT pp.*, u.nombre AS operario,${columnasEquipos()},
            pr.nombre AS proyecto, fe.nombre AS fase_nombre,
            dp.producto AS item_producto
     FROM programacion_planta pp
     LEFT JOIN usuarios       u  ON pp.id_operario      = u.id_usuario
-    LEFT JOIN maquinaria     m  ON pp.id_maquina       = m.id_maquina
     LEFT JOIN proyectos      pr ON pp.id_proyecto      = pr.id_proyecto
     LEFT JOIN fases_proyecto fp ON pp.id_fase_proyecto = fp.id_fase_proyecto
     LEFT JOIN fases_estandar fe ON fp.id_fase_estandar = fe.id_fase_estandar
@@ -466,9 +473,9 @@ export const update = async (req, res) => {
     }
 
     await pool.query(
-      `UPDATE programacion_planta SET fecha=?, id_operario=?, id_maquina=?, id_proyecto=?,
+      `UPDATE programacion_planta SET fecha=?, id_operario=?, id_proyecto=?,
        id_fase_proyecto=?, tiempo_estimado=?, observaciones=? WHERE id_programacion=?`,
-      [fecha, id_operario, null, id_proyecto || null,
+      [fecha, id_operario, id_proyecto || null,
        id_fase_proyecto || null, tiempo_estimado || 480, observaciones || null, id])
 
     // Recalcula ambas fases si el turno cambió de fase (o se desvinculó de una)
@@ -478,12 +485,11 @@ export const update = async (req, res) => {
     if (id_fase_proyecto) await recomputeFase(id_fase_proyecto)
 
     const [[row]] = await pool.query(`
-      SELECT pp.*, u.nombre AS operario, m.nombre AS maquina, m.codigo AS maquina_codigo,
+      SELECT pp.*, u.nombre AS operario,${columnasEquipos()},
              pr.nombre AS proyecto, fe.nombre AS fase_nombre,
              dp.producto AS item_producto
       FROM programacion_planta pp
       LEFT JOIN usuarios       u  ON pp.id_operario      = u.id_usuario
-      LEFT JOIN maquinaria     m  ON pp.id_maquina       = m.id_maquina
       LEFT JOIN proyectos      pr ON pp.id_proyecto      = pr.id_proyecto
       LEFT JOIN fases_proyecto fp ON pp.id_fase_proyecto = fp.id_fase_proyecto
       LEFT JOIN fases_estandar fe ON fp.id_fase_estandar = fe.id_fase_estandar
@@ -502,27 +508,46 @@ const minutosEntre = (inicio, fin) => Math.round((fin.getTime() - inicio.getTime
 
 // Actividad con la regla de equipo de su fase (la usan updateEstado y getEquipos)
 const actividadConFase = (db, id, bloquear = false) => db.query(
-  `SELECT pp.fecha, pp.estado, pp.id_fase_proyecto, pp.id_operario, pp.id_maquina, pp.hora_inicio,
+  `SELECT pp.fecha, pp.estado, pp.id_fase_proyecto, pp.id_operario, pp.hora_inicio,
           fe.categoria_equipo
    FROM programacion_planta pp
    LEFT JOIN fases_proyecto fp ON fp.id_fase_proyecto = pp.id_fase_proyecto
    LEFT JOIN fases_estandar fe ON fe.id_fase_estandar = fp.id_fase_estandar
    WHERE pp.id_programacion = ?${bloquear ? ' FOR UPDATE' : ''}`, [id])
 
-// Equipo ocupado: en uso en otra actividad ahora mismo o reservado ese día en otra
-const EQUIPO_OCUPADO = `SELECT 1 FROM programacion_planta
-   WHERE id_maquina=? AND id_programacion!=?
-     AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`
+// Equipos que ya usa OTRA actividad: en curso ahora o programada/en curso ese día
+const EQUIPOS_OCUPADOS = `SELECT DISTINCT m.nombre
+   FROM programacion_equipos pe
+   JOIN programacion_planta pp ON pp.id_programacion = pe.id_programacion
+   JOIN maquinaria m ON m.id_maquina = pe.id_maquina
+   WHERE pe.id_maquina IN (?) AND pp.id_programacion != ?
+     AND (pp.estado = 'en_proceso' OR (pp.fecha = ? AND pp.estado IN ('programado','en_proceso')))
+   ORDER BY m.nombre`
+
+// Lista de equipos enviada al iniciar: id_maquinas (varios) o id_maquina (uno, compatibilidad)
+const equiposDelCuerpo = ({ id_maquinas, id_maquina }) => {
+  if (id_maquinas === undefined && id_maquina === undefined) return null
+  const lista = id_maquinas !== undefined ? [].concat(id_maquinas) : [id_maquina]
+  return [...new Set(lista.filter(v => v !== null && v !== '' && v !== undefined).map(Number))]
+}
 
 export const updateEstado = async (req, res) => {
-  const { estado, tiempo_real, id_maquina } = req.body
+  const { estado, tiempo_real } = req.body
   const { id } = req.params
   if (!ESTADOS_TURNO.includes(estado)) {
     return res.status(400).json({ message: 'Estado no válido' })
   }
-  // Al iniciar se usa una transacción: el equipo elegido se bloquea (FOR UPDATE)
+  const elegidos = estado === 'en_proceso' ? equiposDelCuerpo(req.body) : null
+  if (elegidos && elegidos.some(n => !Number.isInteger(n) || n <= 0)) {
+    return res.status(400).json({ message: 'Los equipos indicados no son válidos' })
+  }
+  if (elegidos && elegidos.length > MAX_EQUIPOS) {
+    return res.status(400).json({ message: `Se pueden elegir máximo ${MAX_EQUIPOS} equipos por actividad` })
+  }
+  // Iniciar y volver a "programado" cambian los equipos de la actividad: se hace en
+  // una transacción y, al iniciar, los equipos elegidos se bloquean (FOR UPDATE)
   // hasta guardar, así dos personas no pueden tomar el mismo equipo a la vez.
-  const conn = estado === 'en_proceso' ? await pool.getConnection() : null
+  const conn = ['en_proceso', 'programado'].includes(estado) ? await pool.getConnection() : null
   const db = conn || pool
   try {
     if (conn) await conn.beginTransaction()
@@ -532,9 +557,8 @@ export const updateEstado = async (req, res) => {
       return res.status(404).json({ message: 'Registro no encontrado' })
     }
 
-    // Equipo con el que queda la actividad: el que elige el operario al iniciar
-    // (id_maquina en el cuerpo) o, si no envía ninguno, el que sugirió la coordinación.
-    let equipo = prog.id_maquina
+    // Equipos con los que queda la actividad: los que elige el operario al iniciar
+    let equipos = null
     if (estado === 'en_proceso') {
       const [[operarioOcupado]] = await db.query(
         `SELECT 1 FROM programacion_planta
@@ -542,16 +566,23 @@ export const updateEstado = async (req, res) => {
         [prog.id_operario, id])
       if (operarioOcupado) throw new ErrorApp(409, 'El operario ya tiene otra actividad en curso')
 
-      if (id_maquina !== undefined) equipo = id_maquina ? Number(id_maquina) : null
+      if (elegidos) {
+        equipos = elegidos
+      } else {
+        const [actuales] = await db.query('SELECT id_maquina FROM programacion_equipos WHERE id_programacion = ?', [id])
+        equipos = actuales.map(e => e.id_maquina)
+      }
       const regla = reglaEquipo(prog.id_fase_proyecto ? prog : null)
-      if (regla.requerido && !equipo) {
+      if (regla.requerido && equipos.length === 0) {
         throw new ErrorApp(400, 'Elige la máquina o herramienta que vas a usar para iniciar la actividad')
       }
-      if (equipo) {
-        const problema = await verificarEquipo(db, { id_maquina: equipo, categoria: regla.categoria, bloquear: true })
+      if (equipos.length) {
+        const problema = await verificarEquipos(db, { ids: equipos, categoria: regla.categoria, bloquear: true })
         if (problema) throw new ErrorApp(problema.status, problema.message)
-        const [[ocupado]] = await db.query(EQUIPO_OCUPADO, [equipo, id, fechaColumnaISO(prog.fecha)])
-        if (ocupado) throw new ErrorApp(409, 'Ese equipo ya está en uso o reservado hoy para otra actividad')
+        const [ocupados] = await db.query(EQUIPOS_OCUPADOS, [equipos, id, fechaColumnaISO(prog.fecha)])
+        if (ocupados.length) {
+          throw new ErrorApp(409, `${ocupados.map(o => o.nombre).join(', ')} ya ${ocupados.length > 1 ? 'están' : 'está'} en uso o reservado hoy para otra actividad`)
+        }
       }
     }
 
@@ -575,15 +606,24 @@ export const updateEstado = async (req, res) => {
     await db.query(
       porcentaje_avance !== undefined
         ? `UPDATE programacion_planta SET estado=?, hora_inicio=?, hora_fin=?, tiempo_real=?, porcentaje_avance=? WHERE id_programacion=?`
-        : `UPDATE programacion_planta SET estado=?, hora_inicio=?, hora_fin=?, tiempo_real=?, id_maquina=? WHERE id_programacion=?`,
+        : `UPDATE programacion_planta SET estado=?, hora_inicio=?, hora_fin=?, tiempo_real=? WHERE id_programacion=?`,
       porcentaje_avance !== undefined
         ? [estado, horas.hora_inicio, horas.hora_fin, horas.tiempo_real, porcentaje_avance, id]
-        : [estado, horas.hora_inicio, horas.hora_fin, horas.tiempo_real, equipo, id])
+        : [estado, horas.hora_inicio, horas.hora_fin, horas.tiempo_real, id])
+
+    // Una actividad programada no tiene equipos; al iniciar quedan los elegidos
+    if (estado === 'programado' || equipos) {
+      await db.query('DELETE FROM programacion_equipos WHERE id_programacion = ?', [id])
+    }
+    if (equipos?.length) {
+      await db.query('INSERT INTO programacion_equipos (id_programacion, id_maquina) VALUES ?',
+        [equipos.map(m => [Number(id), m])])
+    }
     if (conn) await conn.commit()
 
     if (prog.id_fase_proyecto) await recomputeFase(prog.id_fase_proyecto)
 
-    res.json({ message: 'Estado actualizado', id_maquina: equipo })
+    res.json({ message: 'Estado actualizado', ...(equipos ? { id_maquinas: equipos } : {}) })
   } catch (err) {
     if (conn) { try { await conn.rollback() } catch { /* la conexión ya falló; se responde el error original */ } }
     responderError(res, err, 'programacion.updateEstado', 'Error al actualizar estado')
@@ -592,8 +632,9 @@ export const updateEstado = async (req, res) => {
   }
 }
 
-// GET /:id/equipos — equipos que el operario puede elegir al iniciar: los de la
-// categoría de la fase, con su disponibilidad y el motivo si no se pueden usar.
+// GET /:id/equipos — equipos que el operario puede elegir al iniciar: todos los
+// que no están dados de baja, con su disponibilidad y el motivo si no se pueden
+// usar. `categoria` es la que exige la fase (al menos uno debe ser de ella).
 export const getEquipos = async (req, res) => {
   try {
     const [[prog]] = await actividadConFase(pool, req.params.id)
@@ -601,14 +642,16 @@ export const getEquipos = async (req, res) => {
     const regla = reglaEquipo(prog.id_fase_proyecto ? prog : null)
     const [maquinas] = await pool.query(
       `SELECT m.id_maquina, m.codigo, m.nombre, m.categoria, m.estado, m.ubicacion,
-              (SELECT pp.estado FROM programacion_planta pp
-               WHERE pp.id_maquina = m.id_maquina AND pp.id_programacion != ?
+              (SELECT pp.estado FROM programacion_equipos pe
+               JOIN programacion_planta pp ON pp.id_programacion = pe.id_programacion
+               WHERE pe.id_maquina = m.id_maquina AND pp.id_programacion != ?
                  AND (pp.estado = 'en_proceso' OR (pp.fecha = ? AND pp.estado = 'programado'))
                ORDER BY FIELD(pp.estado, 'en_proceso', 'programado') LIMIT 1) AS ocupado_por
        FROM maquinaria m
-       WHERE m.estado <> 'dado_de_baja'${regla.categoria ? ' AND m.categoria = ?' : ''}
+       WHERE m.estado <> 'dado_de_baja'
        ORDER BY m.nombre`,
-      [req.params.id, fechaColumnaISO(prog.fecha), ...(regla.categoria ? [regla.categoria] : [])])
+      [req.params.id, fechaColumnaISO(prog.fecha)])
+    const [actuales] = await pool.query('SELECT id_maquina FROM programacion_equipos WHERE id_programacion = ?', [req.params.id])
     const equipos = maquinas.map(({ ocupado_por, ...m }) => {
       const motivo = !ESTADOS_EQUIPO_USABLE.includes(m.estado) ? `Está ${ESTADO_EQUIPO_TEXTO[m.estado] || m.estado}`
         : ocupado_por === 'en_proceso' ? 'En uso en otra actividad'
@@ -616,7 +659,10 @@ export const getEquipos = async (req, res) => {
         : null
       return { ...m, disponible: !motivo, motivo }
     })
-    res.json({ requerido: regla.requerido, categoria: regla.categoria, sugerido: prog.id_maquina, equipos })
+    res.json({
+      requerido: regla.requerido, categoria: regla.categoria, maximo: MAX_EQUIPOS,
+      seleccionados: actuales.map(e => e.id_maquina), equipos,
+    })
   } catch (err) {
     responderError(res, err, 'programacion.getEquipos', 'Error al consultar los equipos')
   }

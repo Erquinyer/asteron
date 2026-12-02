@@ -115,7 +115,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
 
     expect(res.status).toBe(201)
     const insert = pool.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO programacion_planta'))
-    expect(insert[1][2]).toBeNull() // id_maquina vacío
+    expect(insert[0]).not.toContain('id_maquina') // los equipos van aparte (programacion_equipos), al iniciar
   })
 
   it.each([
@@ -261,18 +261,21 @@ describe('PATCH /api/programacion/:id/estado — el operario inicia y completa S
     pool.getConnection.mockResolvedValue(conn)
   })
 
-  it('200: el operario inicia su actividad eligiendo el equipo', async () => {
+  it('200: el operario inicia su actividad eligiendo varias herramientas', async () => {
     pool.query.mockImplementation(responder([
       turno(),
-      ['pp.id_maquina, pp.hora_inicio', [[{ fecha: new Date(), id_fase_proyecto: null, id_operario: 5, id_maquina: null, hora_inicio: null }]]],
-      ['FROM maquinaria WHERE id_maquina', [[{ categoria: 'equipo_mig', estado: 'activa' }]]],
+      ['pp.id_operario, pp.hora_inicio', [[{ fecha: new Date(), id_fase_proyecto: null, id_operario: 5, hora_inicio: null }]]],
+      ['WHERE id_maquina IN', [[
+        { id_maquina: 22, nombre: 'Soldadora MIG', categoria: 'equipo_mig', estado: 'activa' },
+        { id_maquina: 31, nombre: 'Pulidora', categoria: 'herramienta_electrica', estado: 'activa' },
+      ]]],
     ]))
 
     const res = await request(app).patch('/api/programacion/50/estado')
-      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado: 'en_proceso', id_maquina: 22 })
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado: 'en_proceso', id_maquinas: [22, 31] })
 
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ message: 'Estado actualizado', id_maquina: 22 })
+    expect(res.body).toEqual({ message: 'Estado actualizado', id_maquinas: [22, 31] })
   })
 
   it('403 si el operario intenta iniciar la actividad de otra persona', async () => {

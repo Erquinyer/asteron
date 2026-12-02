@@ -25,7 +25,7 @@ DAVID ESTEBAN ALEJO BARACALDO
 | Versión | Fecha | Cambios |
 |---|---|---|
 | 1.0 | Marzo 2026 | Análisis y diseño inicial: FastAPI, PostgreSQL y 5 módulos. |
-| 2.0 | 1 dic 2026 | Actualizado al sistema construido: React + Node.js/Express + MySQL, 12 módulos, 24 tablas, roles reales de Macromet, requisitos RF/RNF con su estado, casos de uso y diagramas actuales. |
+| 2.0 | 1 dic 2026 | Actualizado al sistema construido: React + Node.js/Express + MySQL, 12 módulos, 25 tablas, roles reales de Macromet, requisitos RF/RNF con su estado, casos de uso y diagramas actuales. |
 
 # INTRODUCCIÓN
 
@@ -157,7 +157,7 @@ El patrón de arquitectura en capas y el modelo de datos propuestos en la versi�
 
 # BASE DE DATOS
 
-MySQL 8 con motor InnoDB y codificación utf8mb4. Son **24 tablas** y **36 llaves foráneas**. Cada llave declara qué pasa al borrar el registro padre:
+MySQL 8 con motor InnoDB y codificación utf8mb4. Son **25 tablas** y **37 llaves foráneas**. Cada llave declara qué pasa al borrar el registro padre:
 
 - **CASCADE:** se borra con su padre (por ejemplo, las fases con su proyecto).
 - **SET NULL:** conserva el registro, pero sin el vínculo (por ejemplo, una actividad cuyo operario se eliminó).
@@ -167,7 +167,7 @@ Decisiones de diseño principales:
 
 - **`proyectos` no tiene columna de estado:** el estado se calcula a partir de sus fases, así nunca se contradicen.
 - **Las fases se repiten por producto:** cuando el pedido tiene varios productos, desde Corte cada fase se crea una vez por producto, para seguir el avance de cada uno.
-- **Primera forma normal (1FN):** las direcciones del cliente y los puntos de entrega de cada producto van en tablas propias, no en una columna con texto.
+- **Primera forma normal (1FN):** las direcciones del cliente, los puntos de entrega de cada producto y las **herramientas de cada actividad** (`programacion_equipos`, una actividad puede usar varias) van en tablas propias, no en una columna con texto ni en una sola columna de equipo.
 - **Sin borrado lógico:** se usan las reglas de las llaves foráneas y el estado `dado_de_baja` en maquinaria.
 
 ## Diagrama entidad-relación
@@ -199,9 +199,10 @@ erDiagram
     usuarios |o--o{ actividades : "id_usuario"
     fases_proyecto ||--o{ actividades : "id_fase"
     usuarios |o--o{ programacion_planta : "id_operario"
-    maquinaria |o--o{ programacion_planta : "id_maquina"
     proyectos |o--o{ programacion_planta : "id_proyecto"
     fases_proyecto |o--o{ programacion_planta : "id_fase_proyecto"
+    programacion_planta ||--o{ programacion_equipos : "id_programacion"
+    maquinaria ||--o{ programacion_equipos : "id_maquina"
     usuarios ||--o{ notificaciones_atendidas : "id_usuario"
     programacion_planta ||--o{ correcciones_tiempo : "id_programacion"
     usuarios |o--o{ correcciones_tiempo : "corregido_por"
@@ -287,9 +288,12 @@ erDiagram
     programacion_planta {
         int id_programacion PK
         int id_operario FK
-        int id_maquina FK
         int id_proyecto FK
         int id_fase_proyecto FK
+    }
+    programacion_equipos {
+        int id_programacion PK,FK
+        int id_maquina PK,FK
     }
     notificaciones_atendidas {
         int id_usuario PK,FK
@@ -359,7 +363,7 @@ Qué módulos ve cada rol.
 
 #### `acciones_modulo`
 
-Qué acciones (crear, editar, eliminar) puede hacer cada rol en cada módulo.
+Qué acciones (crear, editar, eliminar…) puede hacer cada rol en cada módulo.
 
 | Campo | Tipo | Nulo | Llave | Descripción |
 |---|---|---|---|---|
@@ -565,14 +569,13 @@ Fotos de evidencia ligadas a proyecto, fase o actividad.
 
 #### `programacion_planta`
 
-Actividades (turnos) de planta: operario, máquina, fase, fecha y tiempos reales.
+Actividades (turnos) de planta: operario, fase, fecha y tiempos reales. Sus herramientas van en programacion_equipos.
 
 | Campo | Tipo | Nulo | Llave | Descripción |
 |---|---|---|---|---|
 | `id_programacion` | INT | No | PK |  |
 | `fecha` | DATE | No |  |  |
 | `id_operario` | INT | Sí | FK → usuarios (SET NULL) |  |
-| `id_maquina` | INT | Sí | FK → maquinaria (SET NULL) |  |
 | `id_proyecto` | INT | Sí | FK → proyectos (SET NULL) |  |
 | `id_fase_proyecto` | INT | Sí | FK → fases_proyecto (SET NULL) | Fase del proyecto en ejecución en esta programación |
 | `tiempo_estimado` | INT | Sí |  | En minutos |
@@ -616,6 +619,15 @@ Registro de tiempos por fase del modelo original; hoy los tiempos viven en progr
 | `hora_fin` | DATETIME | Sí |  |  |
 | `observacion` | TEXT | Sí |  |  |
 | `created_at` | DATETIME | Sí |  |  |
+
+#### `programacion_equipos`
+
+Herramientas (máquinas o equipos) usadas en cada actividad: una actividad puede usar varias (SC-02).
+
+| Campo | Tipo | Nulo | Llave | Descripción |
+|---|---|---|---|---|
+| `id_programacion` | INT | No | PK, FK → programacion_planta (CASCADE) |  |
+| `id_maquina` | INT | No | PK, FK → maquinaria (CASCADE) |  |
 
 ### Maquinaria y mantenimiento
 
@@ -864,7 +876,7 @@ flowchart LR
 | CU-08 | Cambiar el estado de una fase | Coordinadores, responsable de la fase | Lista o Kanban: pendiente → en curso → completada | Una fase de planta sin actividades no pasa a "en curso"; el historial queda registrado |
 | CU-09 | Programar actividad | Coordinadores | Asigna operario, máquina, fase y fecha | Ver el detalle abajo |
 | CU-10 | Importar programación | Coordinadores | Carga actividades desde Excel o CSV | Las mismas reglas de CU-09, fila por fila |
-| CU-11 | Iniciar y completar actividad | Operario (solo las suyas), Coordinadores | Al **iniciar**, el operario responde "¿Qué herramienta vas a usar?" y elige el equipo; luego completa | El equipo debe ser de la categoría de la fase, usable y libre (se bloquea en una transacción); el servidor toma la hora y calcula el tiempo real; el avance de la fase se recalcula solo. Ver [`../cambios/equipo-al-iniciar.md`](../cambios/equipo-al-iniciar.md) |
+| CU-11 | Iniciar y completar actividad | Operario (solo las suyas), Coordinadores | Al **iniciar**, el operario responde "¿Qué herramientas vas a usar?": busca, filtra por categoría y elige **una o varias**; luego completa | Al menos una herramienta de la categoría de la fase; todas usables y libres (se bloquean en una transacción; máximo 10); el servidor toma la hora y calcula el tiempo real; el avance de la fase se recalcula solo. Ver [`../cambios/equipo-al-iniciar.md`](../cambios/equipo-al-iniciar.md) y [`../cambios/varias-herramientas.md`](../cambios/varias-herramientas.md) |
 | CU-12 | Corregir tiempos | Coordinadores con permiso de edición | Ajusta la hora de inicio o fin de una actividad completada | Motivo obligatorio, sin solapar otras actividades del operario; queda registrado en `correcciones_tiempo` |
 | CU-13 | Registrar mantenimiento | Jefe de Almacén, Coord. Planta | Programar o registrar un mantenimiento | Uno programado no puede tener fecha pasada; el correctivo detiene la máquina cuando se realiza |
 | CU-14 | Subir evidencia fotográfica | Operario de la actividad, responsable de la fase, Coordinadores | Foto ligada a proyecto, fase o actividad | Solo JPG, PNG o WEBP de hasta 5 MB, validados por su contenido y no por la extensión |

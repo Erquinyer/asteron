@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (22 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (26 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -70,6 +70,11 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-20 | Programar con equipo (SC-01 rev. 2) | API (Supertest) | Negativo | `id_maquina: 10` al crear y al editar | `POST` y `PUT /api/programacion` — `backend/tests/api/programacion.test.js` | 400 "El equipo no se asigna al programar…" sin tocar los datos | 400 | ✅ Pasa |
 | CP-UNIT-21 | Plantilla de carga masiva sin equipo (SC-01 rev. 2) | Unitario (backend) | Positivo | — | `getPlantilla` — `backend/tests/programacion.controller.test.js` | Columnas sin "Maquina", sin hoja de máquinas y con hoja Instrucciones | Como se espera | ✅ Pasa |
 | CP-UNIT-22 | Archivo con la plantilla anterior (SC-01 rev. 2) | Unitario (backend) | Positivo | CSV con columna Maquina | `previsualizarImportar` | La fila es válida, la columna se ignora y se devuelve un aviso | Aviso y 1 fila válida | ✅ Pasa |
+| CP-UNIT-23 | Varias herramientas al iniciar (SC-02) | Unitario (backend) | Positivo | `id_maquinas: [31, 9, 9]` | `updateEstado` en_proceso | Guarda 2 filas en `programacion_equipos` (sin repetidos) y bloquea con `ORDER BY id_maquina FOR UPDATE` | Como se espera | ✅ Pasa |
+| CP-UNIT-24 | Ninguna herramienta de la categoría de la fase (SC-02) | Unitario (backend) | Negativo | Soldadora + pulidora en Corte | `updateEstado` en_proceso | 400 "al menos un equipo de maquinaria pesada" y rollback | 400 | ✅ Pasa |
+| CP-UNIT-25 | Herramientas ocupadas o más de 10 (SC-02) | Unitario (backend) | Negativo | Dos ocupadas; 11 herramientas | `updateEstado` en_proceso | 409 que nombra las ocupadas; 400 máximo 10 sin tocar la BD | Como se espera | ✅ Pasa |
+| CP-UNIT-26 | Buscar y filtrar herramientas (SC-02) | Componente (frontend) | Positivo y negativo | 4 herramientas, 1 no disponible | `IniciarActividadModal.test.jsx` (8 pruebas) | Búsqueda sin tildes; filtro por categoría; varias; exige la categoría de la fase | Como se espera | ✅ Pasa |
+| CP-INT-06 | Migración y flujo con MySQL real (SC-02) | Integración (manual) | Positivo | Base de desarrollo | `migrate_equipos_actividad.js` dos veces; operario inicia con taladro + tronzadora; otro intenta el taladro | Copia 3 equipos y quita la columna; 2.ª vez no hace nada; 200 con dos herramientas; 409 al segundo operario | Como se espera (1 dic 2026) | ✅ Pasa |
 
 ## 3. Integración con MySQL real (5 casos)
 
@@ -91,7 +96,7 @@ Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=51
 |---|---|---|---|---|---|---|---|
 | CP-E2E-01 | Login exitoso | E2E | Positivo | Abrir `/login`, escribir correo y contraseña, clic en "Iniciar sesión" | Llega a `/dashboard` y saluda al usuario | Dashboard con el saludo (859 ms) | ✅ Pasa |
 | CP-E2E-02 | Crear un cliente y verlo en la lista | E2E | Positivo | Login → aceptar la política de datos si aparece → Clientes → "Nuevo cliente" → nombre único → "Crear cliente" → buscarlo | El cliente aparece en la lista | Aparece (BD nueva y BD con política aceptada) | ✅ Pasa (tras corregir DEF-05 y DEF-06) |
-| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte (el formulario no pide equipo) → la fila dice "La elige el operario" → Iniciar → "¿Qué herramienta vas a usar?" → elegir la tronzadora → "Iniciar actividad" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
+| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte (el formulario no pide equipo) → la fila dice "La elige el operario" → Iniciar → "¿Qué herramientas vas a usar?" → buscar por código → marcar la tronzadora → "Iniciar actividad (1)" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
 
 ## 5. Manual (1 caso)
 

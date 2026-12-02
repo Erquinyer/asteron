@@ -564,11 +564,12 @@ const paths = {
         properties: {
           estado: ESTADO_TURNO,
           tiempo_real: { type: 'integer', description: 'Minutos; solo se usa si el turno nunca se inició' },
-          id_maquina: { type: 'integer', nullable: true, description: 'Al iniciar (en_proceso): equipo que elige el operario. Obligatorio si la fase exige una categoría de equipo' },
+          id_maquinas: { type: 'array', items: { type: 'integer' }, maxItems: 10, description: 'Al iniciar (en_proceso): herramientas que elige el operario (una o varias). Si la fase exige una categoría, al menos una debe ser de ella' },
+          id_maquina: { type: 'integer', nullable: true, description: 'Compatibilidad: una sola herramienta (usar id_maquinas)' },
         },
       },
       description: 'El servidor fija hora_inicio y hora_fin y calcula tiempo_real. Al iniciar, si la fase exige equipo hay que elegir uno '
-        + '(de su categoría, usable y libre; se bloquea en una transacción). La coordinación de planta puede cualquier cambio; '
+        + '(una o varias; al menos una de su categoría, todas usables y libres; se bloquean en una transacción). La coordinación de planta puede cualquier cambio; '
         + 'el operario asignado solo iniciar una actividad programada o completar una en curso, y solo las suyas.',
     }),
   },
@@ -580,7 +581,8 @@ const paths = {
         properties: {
           requerido: { type: 'boolean', description: 'La fase exige equipo (o la actividad no tiene fase)' },
           categoria: { ...CATEGORIA_EQUIPO, nullable: true },
-          sugerido: { type: 'integer', nullable: true, description: 'Equipo que sugirió la coordinación al programar' },
+          maximo: { type: 'integer', description: 'Máximo de herramientas por actividad' },
+          seleccionados: { type: 'array', items: { type: 'integer' }, description: 'Herramientas que ya tiene la actividad' },
           equipos: {
             type: 'array',
             items: {
@@ -595,7 +597,7 @@ const paths = {
           },
         },
       },
-      description: 'Equipos de la categoría de la fase (todos, si no tiene fase), excepto los dados de baja.',
+      description: 'Todos los equipos excepto los dados de baja, con su categoría (para filtrar) y disponibilidad. `categoria` es la que exige la fase.',
     }),
   },
   '/programacion/{id}/avance': {
