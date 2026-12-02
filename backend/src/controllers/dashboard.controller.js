@@ -1,5 +1,6 @@
 import pool from '../config/db.js'
 import { columnasEquipos } from '../utils/equiposActividad.js'
+import { veTodaLaPlanta } from '../middlewares/requirePlantScheduler.js'
 import { responderError } from '../utils/errores.js'
 
 // Ejecuta un bloque de la respuesta de forma aislada: si falla, el resto del
@@ -13,7 +14,7 @@ const safeBlock = async (fn, label) => {
   }
 }
 
-export const getStats = async (_req, res) => {
+export const getStats = async (req, res) => {
   try {
     const stats = await safeBlock(async () => {
       const [[proy]] = await pool.query(`SELECT COUNT(*) as total, SUM(prioridad='alta') as alta FROM proyectos`)
@@ -56,7 +57,9 @@ export const getStats = async (_req, res) => {
       return rows
     }, 'recientes')
 
-    // Programación de hoy (operario puede ser null: turno sin asignar)
+    // Programación de hoy (operario puede ser null: turno sin asignar). El operario
+    // solo ve sus propias actividades.
+    const soloPropias = !veTodaLaPlanta(req)
     const planta = await safeBlock(async () => {
       const [rows] = await pool.query(`
         SELECT pp.id_programacion, pp.estado, pp.tiempo_estimado, pp.tiempo_real, pp.updated_at,
@@ -69,8 +72,9 @@ export const getStats = async (_req, res) => {
         LEFT JOIN fases_proyecto fp ON pp.id_fase_proyecto = fp.id_fase_proyecto
         LEFT JOIN fases_estandar fe ON fp.id_fase_estandar = fe.id_fase_estandar
         LEFT JOIN detalle_pedido dp ON fp.id_detalle_pedido = dp.id_detalle
-        WHERE pp.fecha = CURDATE()
-        ORDER BY FIELD(pp.estado,'en_proceso','programado','completado','cancelado')`)
+        WHERE pp.fecha = CURDATE()${soloPropias ? ' AND pp.id_operario = ?' : ''}
+        ORDER BY FIELD(pp.estado,'en_proceso','programado','completado','cancelado')`,
+        soloPropias ? [req.user?.id ?? null] : [])
       return rows
     }, 'planta')
 

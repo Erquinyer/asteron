@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pool from '../src/config/db.js'
 import {
-  corregirTiempos, getByFase, getCorrecciones, getEquipos, getOcupados, getPlantilla,
+  corregirTiempos, getAll, getByFase, getCorrecciones, getEquipos, getOcupados, getPlantilla,
   previsualizarImportar, recomputeFase, remove, updateAvance, updateEstado,
 } from '../src/controllers/programacion.controller.js'
 import ExcelJS from 'exceljs'
@@ -472,7 +472,7 @@ describe('programacion — consultas de solo lectura', () => {
     pool.query.mockResolvedValueOnce([[{ id_programacion: 1 }]])
     const res = crearRes()
 
-    await getByFase({ params: { idFase: '70' } }, res)
+    await getByFase({ params: { idFase: '70' }, user: usuario }, res)
 
     expect(pool.query.mock.calls[0][1]).toEqual(['70'])
     expect(res.json).toHaveBeenCalledWith([{ id_programacion: 1 }])
@@ -482,10 +482,78 @@ describe('programacion — consultas de solo lectura', () => {
     pool.query.mockResolvedValueOnce([[{ id: 1, motivo: 'x' }]])
     const res = crearRes()
 
-    await getCorrecciones({ params: { id: '50' } }, res)
+    await getCorrecciones({ params: { id: '50' }, user: usuario }, res)
 
     expect(pool.query.mock.calls[0][1]).toEqual(['50'])
     expect(res.json).toHaveBeenCalledWith([{ id: 1, motivo: 'x' }])
+  })
+})
+
+describe('programacion — el operario solo ve sus actividades', () => {
+  const operario = { id: 8, rol: 'Operario' }
+
+  it('getAll filtra por el operario que consulta', async () => {
+    pool.query.mockResolvedValueOnce([[]])
+
+    await getAll({ query: { pendientes: '1' }, user: operario }, crearRes())
+
+    const [sql, valores] = pool.query.mock.calls[0]
+    expect(sql).toContain('pp.id_operario = ?')
+    expect(valores).toEqual([8])
+  })
+
+  it('getAll no filtra a la coordinación de planta', async () => {
+    pool.query.mockResolvedValueOnce([[]])
+
+    await getAll({ query: { pendientes: '1' }, user: usuario }, crearRes())
+
+    expect(pool.query.mock.calls[0][0]).not.toContain('pp.id_operario = ?')
+  })
+
+  it('getByFase filtra al operario (no tiene el módulo proyectos)', async () => {
+    pool.query.mockImplementation(responder([
+      ['roles_permisos', [[]]],
+      ['FROM programacion_planta', [[{ id_programacion: 1 }]]],
+    ]))
+
+    await getByFase({ params: { idFase: '70' }, user: operario }, crearRes())
+
+    const [sql, valores] = llamadas('FROM programacion_planta')[0]
+    expect(sql).toContain('pp.id_operario = ?')
+    expect(valores).toEqual(['70', 8])
+  })
+
+  it('getByFase no filtra a un rol que sigue proyectos', async () => {
+    pool.query.mockImplementation(responder([
+      ['roles_permisos', [[{ permitido: 1 }]]],
+      ['FROM programacion_planta', [[]]],
+    ]))
+
+    await getByFase({ params: { idFase: '70' }, user: { id: 4, rol: 'Ejecutivo Comercial' } }, crearRes())
+
+    expect(llamadas('FROM programacion_planta')[0][1]).toEqual(['70'])
+  })
+
+  it('getEquipos responde 404 si la actividad es de otro operario', async () => {
+    pool.query.mockImplementation(responder([
+      ['pp.id_operario, pp.hora_inicio', [[{ fecha: new Date('2026-11-20T00:00:00'), id_operario: 99 }]]],
+    ]))
+    const res = crearRes()
+
+    await getEquipos({ params: { id: '50' }, user: operario }, res)
+
+    expect(res.status).toHaveBeenCalledWith(404)
+    expect(llamadas('FROM maquinaria m')).toHaveLength(0)
+  })
+
+  it('getCorrecciones solo devuelve las de sus actividades', async () => {
+    pool.query.mockResolvedValueOnce([[]])
+
+    await getCorrecciones({ params: { id: '50' }, user: operario }, crearRes())
+
+    const [sql, valores] = pool.query.mock.calls[0]
+    expect(sql).toContain('pp.id_operario = ?')
+    expect(valores).toEqual([8, '50'])
   })
 })
 
@@ -505,7 +573,7 @@ describe('programacion.getEquipos', () => {
     const res = crearRes()
 
     // Act
-    await getEquipos({ params: { id: '50' } }, res)
+    await getEquipos({ params: { id: '50' }, user: usuario }, res)
 
     // Assert
     const cuerpo = res.json.mock.calls[0][0]
@@ -525,7 +593,7 @@ describe('programacion.getEquipos', () => {
     pool.query.mockImplementation(responder([]))
     const res = crearRes()
 
-    await getEquipos({ params: { id: '999' } }, res)
+    await getEquipos({ params: { id: '999' }, user: usuario }, res)
 
     expect(res.status).toHaveBeenCalledWith(404)
   })
