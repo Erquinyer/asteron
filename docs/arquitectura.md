@@ -88,7 +88,7 @@ Los backends anteriores del programa (Spring Boot y FastAPI en el curso ADSO, y 
 
 1. **Reglas de planta:** un operario o una máquina no se asignan dos veces el mismo día. Una fase que no requiere turno no se programa. Las fechas no se registran hacia atrás.
 2. **Tiempos reales:** el servidor marca inicio y fin y calcula las horas. Si hay que corregirlas, la corrección exige un motivo y queda registrada.
-3. **Permisos por acción y no solo por pantalla:** RBAC en el servidor con `acciones_modulo`, el mismo dato que usa el frontend.
+3. **Permisos por acción y no solo por pantalla:** RBAC en el servidor con `acciones_modulo`, el mismo dato que usa el frontend. También por **datos**: el operario solo recibe sus propias actividades (`veTodaLaPlanta`, SC-03).
 4. **Trazabilidad:** bitácora de auditoría y evidencia fotográfica ligada a proyecto, fase y actividad.
 5. **Listo para producción:** HTTPS, respaldos, `/api/health`, límites de intentos, Ley 1581 y la API documentada con OpenAPI (`/api/docs`, verificada contra las rutas reales con `pnpm verificar-openapi`).
 

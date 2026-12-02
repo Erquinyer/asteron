@@ -26,6 +26,7 @@ DAVID ESTEBAN ALEJO BARACALDO
 |---|---|---|
 | 1.0 | Marzo 2026 | Análisis y diseño inicial: FastAPI, PostgreSQL y 5 módulos. |
 | 2.0 | 1 dic 2026 | Actualizado al sistema construido: React + Node.js/Express + MySQL, 12 módulos, 25 tablas, roles reales de Macromet, requisitos RF/RNF con su estado, casos de uso y diagramas actuales. |
+| 2.1 | 2 dic 2026 | SC-03: el operario solo ve sus propias actividades (nuevo CU-18, actores y diagrama de casos de uso actualizados). |
 
 # INTRODUCCIÓN
 
@@ -758,7 +759,7 @@ La versión 1 hablaba de "administrador, supervisor y operario". El sistema usa 
 | Consultor Estrategia | Dashboard, Proyectos, Pedidos, Clientes |
 | Jefe de Almacén | Dashboard, Maquinaria, Mantenimientos |
 | Administrativo | Dashboard, Pedidos, Clientes, Usuarios |
-| Operario | Dashboard, Programación (sus actividades) |
+| Operario | Dashboard y Programación, **solo con sus propias actividades** (SC-03: el servidor no le entrega las de otros operarios) |
 
 Además, en cada módulo se definen las **acciones** que cada rol puede hacer (crear, editar, eliminar), desde Administración. El servidor las valida en cada petición.
 
@@ -849,6 +850,7 @@ flowchart LR
         CU8((CU-08 Cambiar estado de fase))
         CU9((CU-09 Programar actividad))
         CU11((CU-11 Iniciar y completar actividad))
+        CU18((CU-18 Consultar mis actividades))
         CU12((CU-12 Corregir tiempos))
         CU13((CU-13 Registrar mantenimiento))
         CU14((CU-14 Subir evidencia))
@@ -858,7 +860,7 @@ flowchart LR
     CP --- CU7 & CU8 & CU9 & CU12 & CU16
     EC --- CU5 & CU6
     JA --- CU13
-    OP --- CU11 & CU14
+    OP --- CU11 & CU14 & CU18
     GG & CP & EC & JA & OP --- CU1
 ```
 
@@ -883,6 +885,7 @@ flowchart LR
 | CU-15 | Consultar y atender alertas | Todos, según sus módulos | Campana con alertas calculadas al momento | Cada usuario ve solo las alertas de sus módulos |
 | CU-16 | Generar y exportar reportes | Gerente, Coordinadores | Horas, avance y mantenimientos con filtros | Exportación a Excel y PDF |
 | CU-17 | Consultar la bitácora | Administrador Sistema | Quién cambió qué y cuándo, en usuarios y maquinaria | Las contraseñas nunca se guardan |
+| CU-18 | Consultar mis actividades | Operario | Ve en Programación ("Mis actividades") y en el Dashboard solo las actividades asignadas a él, en las vistas Pendientes, día, semana y mes | El servidor filtra por `id_operario`; las herramientas o correcciones de una actividad ajena responden 404 o vacío. Coordinadores ven toda la planta y quien sigue proyectos ve todas las de una fase. Ver [`../cambios/operario-solo-sus-actividades.md`](../cambios/operario-solo-sus-actividades.md) |
 
 ## Caso de uso detallado: CU-09 Programar actividad
 
