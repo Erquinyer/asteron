@@ -26,6 +26,7 @@ DAVID ESTEBAN ALEJO BARACALDO
 |---|---|---|
 | 1.0 | Marzo 2026 | Análisis y diseño inicial: FastAPI, PostgreSQL y 5 módulos. |
 | 2.0 | 1 dic 2026 | Actualizado al sistema construido: React + Node.js/Express + MySQL, 12 módulos, 25 tablas, roles reales de Macromet, requisitos RF/RNF con su estado, casos de uso y diagramas actuales. |
+| 2.3 | 2 dic 2026 | CU-09: mensaje propio cuando el operario tiene una actividad en curso. |
 | 2.2 | 2 dic 2026 | SC-04: el operario ajusta el avance de sus actividades en curso (CU-11). |
 | 2.1 | 2 dic 2026 | SC-03: el operario solo ve sus propias actividades (nuevo CU-18, actores y diagrama de casos de uso actualizados). |
 
@@ -918,6 +919,7 @@ flowchart LR
 | Fase ya completada | 409 "Esa fase ya está completada; no admite nuevas actividades" |
 | Se envía un equipo al programar (por la API) | 400 "El equipo no se asigna al programar: lo elige el operario al iniciar la actividad" |
 | Operario ocupado ese día | 409 "El operario ya tiene una actividad asignada ese día" |
+| Operario con una actividad en curso (de cualquier fecha) | 409 "El operario tiene una actividad en curso; debe terminarla antes de programarle otra" |
 | Error inesperado | 500 con un mensaje genérico y un código de referencia; nunca muestra SQL |
 
 # HISTORIAS DE USUARIO

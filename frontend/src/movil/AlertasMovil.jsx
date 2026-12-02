@@ -4,6 +4,7 @@ import { AlertCircle, AlertTriangle, Check, CheckCircle2, Info } from 'lucide-re
 import toast from 'react-hot-toast'
 import { atenderNotificacion } from '../api/notificaciones.service'
 import { relativeTime } from '../utils/format'
+import { useActualizarAlDeslizar } from './deslizar'
 import { botonPrincipal, botonSecundario, etiquetaMono } from './estilos'
 
 // Grupos en el orden en que importan (diseño de referencia 05). Color + ícono +
@@ -21,6 +22,7 @@ export default function AlertasMovil() {
   const navigate = useNavigate()
   const { alertas, recargarAlertas } = useOutletContext()
   const [atendiendo, setAtendiendo] = useState(null)
+  useActualizarAlDeslizar(recargarAlertas)
 
   const atender = async (alerta) => {
     setAtendiendo(alerta.id)

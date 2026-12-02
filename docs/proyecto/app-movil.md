@@ -63,7 +63,16 @@ En el iPhone, la app se dibujaba por debajo de la barra de estado (hora, baterí
 
 Se solucionó con `"ios": { "contentInset": "always" }` en `frontend/capacitor.config.json`, que hace que la app respete el área segura de la pantalla. **No se modificó ningún componente de React**, así que la web no cambia.
 
-### 3.5 Lo que NO se cambió
+### 3.5 Ajustes tras probar la interfaz móvil en un iPhone real (2 dic 2026)
+
+| Problema encontrado | Causa | Corrección |
+|---|---|---|
+| "Tomar foto" cerraba la app y volvía al inicio del iPhone | iOS cierra la app si usa la cámara sin declarar para qué | `Info.plist`: `NSCameraUsageDescription` y `NSPhotoLibraryUsageDescription`. Android: permiso `CAMERA` en `AndroidManifest.xml` |
+| El gesto de regresar (deslizar desde el borde izquierdo) no hacía nada | La vista web de Capacitor trae ese gesto apagado | `AsteronViewController` (en `AppDelegate.swift`, para no tocar `project.pbxproj`) activa `allowsBackForwardNavigationGestures`; `Main.storyboard` usa esa clase. En la interfaz móvil, cada hoja abierta agrega una entrada al historial, así regresar la cierra antes de cambiar de pantalla |
+| No había "bajar para actualizar" | Se había reemplazado por recarga automática | `movil/deslizar.js`: en Hoy y Alertas, arrastrar hacia abajo recarga |
+| La barra de pestañas se movía al hacer scroll | El rebote de iOS arrastraba toda la página | `LayoutMovil` ocupa la pantalla fija y solo el contenido hace scroll |
+
+### 3.6 Lo que NO se cambió
 
 - Ninguna pantalla, componente ni lógica del frontend.
 - Ninguna ruta, controlador ni consulta del backend.
@@ -273,3 +282,4 @@ Y en el navegador del celular abre `http://IP_DEL_MAC:5173`.
 | 2026-12-02 | Análisis de alcance y diseño de la nueva interfaz móvil: [`app-movil-analisis.md`](app-movil-analisis.md) (pantallas de referencia en `img/movil/`). |
 | 2026-12-02 | Base de la interfaz móvil en `frontend/src/movil/` (entrega 2 de la fase 1). Desactivada en la app nativa hasta la entrega 3 (`INTERFAZ_MOVIL_ACTIVA`); se prueba en `/m/login`. |
 | 2026-12-02 | Pantalla Hoy del operario (entrega 3) y **activación de la interfaz móvil**: en la app, el operario entra a sus actividades. Para verla en el celular: `pnpm build` y `npx cap sync` (sección 6.3). |
+| 2026-12-02 | Prueba en un iPhone real por cable y ajustes de la sección 3.5 (cámara, gesto de regresar, bajar para actualizar, barra fija). Para compilar contra el backend del computador sin tocar `.env`: `VITE_API_URL=http://IP_DEL_MAC:3000/api pnpm build`. |

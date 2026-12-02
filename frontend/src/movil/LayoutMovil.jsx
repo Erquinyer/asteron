@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Bell, ClipboardList, Monitor, User, WifiOff } from 'lucide-react'
+import { ArrowDown, Bell, ClipboardList, Loader2, Monitor, User, WifiOff } from 'lucide-react'
 import { useFetch } from '../hooks/useFetch'
 import { getNotificaciones } from '../api/notificaciones.service'
 import { getUser, logout } from '../utils/auth'
 import PoliticaDatosModal from '../components/PoliticaDatosModal'
 import { tieneInterfazMovil } from './plataforma'
 import { useEnLinea } from './useEnLinea'
+import { useDeslizarParaActualizar } from './deslizar'
 import { botonPrincipal, botonSecundario } from './estilos'
 
 const PESTANAS = [
@@ -40,31 +41,47 @@ function SoloWeb() {
 // Estructura de la interfaz móvil: contenido arriba y pestañas abajo, al alcance
 // del pulgar. Las alertas se cargan aquí para el contador de la pestaña y se
 // comparten con la pantalla Alertas (useOutletContext).
+//
+// La pantalla completa es fija y solo el contenido hace scroll: si se movía toda la
+// página, el rebote de iOS arrastraba la barra de pestañas. Cada pantalla registra
+// qué recargar al "bajar para actualizar" (useActualizarAlDeslizar).
 export default function LayoutMovil() {
   const user = getUser()
   const enLinea = useEnLinea()
   const [politicaPendiente, setPoliticaPendiente] = useState(!!user?.politica_pendiente)
   const { data, refresh: recargarAlertas } = useFetch(getNotificaciones, [], { intervalMs: 60000 })
   const alertas = data?.items || []
+  const contenido = useRef(null)
+  const [actualizar, registrarActualizar] = useState(null)
+  const { distancia, actualizando, listo } = useDeslizarParaActualizar(contenido, actualizar)
 
   if (!tieneInterfazMovil(user?.rol)) return <SoloWeb />
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col">
+    <div className="fixed inset-0 bg-bg flex flex-col">
       {!enLinea && (
         <div role="status"
-          className="sticky top-0 z-20 flex items-center justify-center gap-2 bg-warning text-white
+          className="shrink-0 flex items-center justify-center gap-2 bg-warning text-white
             text-[14px] font-semibold px-4 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
           <WifiOff size={16} aria-hidden="true" /> Sin conexión
         </div>
       )}
 
-      <main className="flex-1 px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-28">
-        <Outlet context={{ alertas, recargarAlertas, enLinea }} />
+      <main ref={contenido}
+        className="flex-1 overflow-y-auto overscroll-y-none px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-6">
+        {(distancia > 0 || actualizando) && (
+          <div role="status" style={{ height: distancia }}
+            className="flex items-end justify-center gap-2 pb-2 text-[14px] text-muted overflow-hidden">
+            {actualizando ? <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+              : <ArrowDown size={18} aria-hidden="true" className={`transition-transform ${listo ? 'rotate-180' : ''}`} />}
+            {actualizando ? 'Actualizando…' : listo ? 'Suelta para actualizar' : 'Desliza para actualizar'}
+          </div>
+        )}
+        <Outlet context={{ alertas, recargarAlertas, enLinea, registrarActualizar }} />
       </main>
 
       <nav aria-label="Navegación principal"
-        className="fixed bottom-0 inset-x-0 z-10 bg-surface border-t border-border grid grid-cols-3
+        className="shrink-0 bg-surface border-t border-border grid grid-cols-3
           pb-[env(safe-area-inset-bottom)]">
         {PESTANAS.map((pestana) => {
           const { a, texto } = pestana

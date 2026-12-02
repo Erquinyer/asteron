@@ -133,7 +133,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
   })
 
   it('409 si el operario ya tiene una actividad asignada ese día', async () => {
-    pool.query.mockResolvedValueOnce([[{ 1: 1 }]]) // SELECT 1 ... operario ocupado
+    pool.query.mockResolvedValueOnce([[{ estado: 'programado' }]]) // operario ocupado ese día
 
     const res = await request(app)
       .post('/api/programacion')
@@ -141,7 +141,19 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
       .send({ fecha: mañana(), id_operario: 5 })
 
     expect(res.status).toBe(409)
-    expect(res.body.message).toMatch(/operario ya tiene/i)
+    expect(res.body.message).toBe('El operario ya tiene una actividad asignada ese día')
+  })
+
+  it('409 con otro mensaje si el operario tiene una actividad en curso (de cualquier fecha)', async () => {
+    pool.query.mockResolvedValueOnce([[{ estado: 'en_proceso' }]]) // operario con una actividad en curso
+
+    const res = await request(app)
+      .post('/api/programacion')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+      .send({ fecha: mañana(), id_operario: 5 })
+
+    expect(res.status).toBe(409)
+    expect(res.body.message).toBe('El operario tiene una actividad en curso; debe terminarla antes de programarle otra')
   })
 
   it('201 caso feliz: crea el turno cuando no hay conflictos', async () => {
@@ -196,6 +208,20 @@ describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si camb
 
     expect(res.status).toBe(400)
     expect(res.body.message).toMatch(/fecha pasada/i)
+  })
+
+  it('409: al reasignar a un operario con una actividad en curso, explica que debe terminarla', async () => {
+    pool.query
+      .mockResolvedValueOnce([[{ estado: 'programado', fecha: new Date(`${mañana()}T00:00:00`), id_fase_proyecto: null }]]) // SELECT actual
+      .mockResolvedValueOnce([[{ estado: 'en_proceso' }]]) // el nuevo operario tiene una en curso
+
+    const res = await request(app)
+      .put('/api/programacion/1')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+      .send({ fecha: mañana(), id_operario: 8 })
+
+    expect(res.status).toBe(409)
+    expect(res.body.message).toMatch(/actividad en curso; debe terminarla/)
   })
 })
 
