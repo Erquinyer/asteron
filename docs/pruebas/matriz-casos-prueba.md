@@ -88,7 +88,7 @@ Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=51
 |---|---|---|---|---|---|---|---|
 | CP-E2E-01 | Login exitoso | E2E | Positivo | Abrir `/login`, escribir correo y contraseña, clic en "Iniciar sesión" | Llega a `/dashboard` y saluda al usuario | Dashboard con el saludo (859 ms) | ✅ Pasa |
 | CP-E2E-02 | Crear un cliente y verlo en la lista | E2E | Positivo | Login → aceptar la política de datos si aparece → Clientes → "Nuevo cliente" → nombre único → "Crear cliente" → buscarlo | El cliente aparece en la lista | Aparece (BD nueva y BD con política aceptada) | ✅ Pasa (tras corregir DEF-05 y DEF-06) |
-| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte sin equipo → la fila dice "La elige el operario" → Iniciar → "¿Qué herramienta vas a usar?" → elegir la tronzadora → "Iniciar actividad" | Queda "En proceso" con la tronzadora | Pendiente de la corrida del CI | ⏳ En CI |
+| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte sin equipo → la fila dice "La elige el operario" → Iniciar → "¿Qué herramienta vas a usar?" → elegir la tronzadora → "Iniciar actividad" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
 
 ## 5. Manual (1 caso)
 
