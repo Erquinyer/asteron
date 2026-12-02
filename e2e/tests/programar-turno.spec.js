@@ -72,9 +72,3 @@ test('debe programar sin equipo y preguntar qué herramienta usar al iniciar la 
   await expect(grupo).toContainText(maquina.nombre);
   await expect(grupo).toContainText('En proceso');
 });
-  await programacion.guardar.click();
-
-  // Assert — el aviso se ve y el modal sigue abierto para corregir
-  await expect(page.getByRole('status').filter({ hasText: 'Esta fase requiere seleccionar un equipo' })).toBeVisible();
-  await expect(programacion.modal).toBeVisible();
-});
