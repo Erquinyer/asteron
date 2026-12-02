@@ -45,7 +45,7 @@ test('no debe ofrecer un operario que ya tiene un turno ese día', async ({ page
   await expect(programacion.operario.getByRole('option', { name: ocupado.operario.nombre })).toHaveCount(0);
 });
 
-test('debe programar sin equipo y preguntar qué herramienta usar al iniciar la actividad', async ({ page, api }) => {
+test('debe programar sin equipo y, al iniciar, buscar y elegir la herramienta', async ({ page, api }) => {
   // Arrange — "Corte" usa maquinaria pesada; el formulario no pide equipo
   const { operario, maquina, proyecto } = await crearEscenarioTurno(api);
   const programacion = new ProgramacionPage(page);
@@ -59,12 +59,13 @@ test('debe programar sin equipo y preguntar qué herramienta usar al iniciar la 
   const grupo = programacion.grupoProyecto(proyecto).locator('..');
   await expect(grupo).toContainText('La elige el operario');
 
-  // Act — al iniciar se pregunta el equipo y se elige el de la fase
+  // Act — al iniciar se preguntan las herramientas: se busca la de la fase y se marca
   await grupo.getByRole('button', { name: 'Iniciar', exact: true }).click();
-  const pregunta = page.getByRole('dialog', { name: '¿Qué herramienta vas a usar?' });
-  await expect(pregunta.getByRole('button', { name: 'Iniciar actividad' })).toBeDisabled();
-  await pregunta.getByRole('radio', { name: new RegExp(maquina.nombre) }).check();
-  await pregunta.getByRole('button', { name: 'Iniciar actividad' }).click();
+  const pregunta = page.getByRole('dialog', { name: '¿Qué herramientas vas a usar?' });
+  await expect(pregunta.getByRole('button', { name: /^Iniciar actividad/ })).toBeDisabled();
+  await pregunta.getByRole('searchbox', { name: 'Buscar herramienta' }).fill(maquina.codigo);
+  await pregunta.getByRole('checkbox', { name: new RegExp(maquina.nombre) }).check();
+  await pregunta.getByRole('button', { name: 'Iniciar actividad (1)' }).click();
 
   // Assert — queda en curso con el equipo elegido
   await expect(page.getByRole('status').filter({ hasText: 'Actividad iniciada' })).toBeVisible();

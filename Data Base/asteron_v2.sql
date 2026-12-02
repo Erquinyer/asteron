@@ -288,7 +288,6 @@ CREATE TABLE programacion_planta (
   id_programacion   INT  NOT NULL AUTO_INCREMENT,
   fecha             DATE NOT NULL,
   id_operario       INT  DEFAULT NULL,
-  id_maquina        INT  DEFAULT NULL,
   id_proyecto       INT  DEFAULT NULL,
   id_fase_proyecto  INT  DEFAULT NULL  COMMENT 'Fase del proyecto en ejecución en esta programación',
   tiempo_estimado   INT  DEFAULT NULL  COMMENT 'En minutos',
@@ -301,12 +300,22 @@ CREATE TABLE programacion_planta (
   created_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id_programacion),
-  -- Índice compuesto para consultas de disponibilidad de máquina por fecha
-  KEY idx_fecha_maquina (fecha, id_maquina),
+  -- Consultas de la programación y la disponibilidad por fecha
+  KEY idx_fecha (fecha),
   CONSTRAINT fk_prog_operario     FOREIGN KEY (id_operario)      REFERENCES usuarios(id_usuario)              ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT fk_prog_maquina      FOREIGN KEY (id_maquina)       REFERENCES maquinaria(id_maquina)            ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_prog_proyecto     FOREIGN KEY (id_proyecto)      REFERENCES proyectos(id_proyecto)            ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_prog_fase         FOREIGN KEY (id_fase_proyecto) REFERENCES fases_proyecto(id_fase_proyecto)  ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Equipos (máquinas o herramientas) usados en una actividad (1FN): una
+-- actividad puede usar varios. Los elige el operario al iniciarla (SC-01/SC-02).
+CREATE TABLE programacion_equipos (
+  id_programacion INT NOT NULL,
+  id_maquina      INT NOT NULL,
+  PRIMARY KEY (id_programacion, id_maquina),
+  KEY idx_equipo_maquina (id_maquina),
+  CONSTRAINT fk_pe_programacion FOREIGN KEY (id_programacion) REFERENCES programacion_planta(id_programacion) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_pe_maquina      FOREIGN KEY (id_maquina)      REFERENCES maquinaria(id_maquina)            ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Alertas que cada usuario ya marcó como atendidas (las alertas se calculan en

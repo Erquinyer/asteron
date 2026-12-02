@@ -1,4 +1,5 @@
 import pool from '../config/db.js'
+import { columnasEquipos } from '../utils/equiposActividad.js'
 import { responderError } from '../utils/errores.js'
 
 // Ejecuta un bloque de la respuesta de forma aislada: si falla, el resto del
@@ -60,11 +61,10 @@ export const getStats = async (_req, res) => {
       const [rows] = await pool.query(`
         SELECT pp.id_programacion, pp.estado, pp.tiempo_estimado, pp.tiempo_real, pp.updated_at,
                pp.observaciones,
-               u.nombre AS operario, m.nombre AS maquina, m.codigo AS maquina_codigo, pr.nombre AS proyecto,
+               u.nombre AS operario,${columnasEquipos()}, pr.nombre AS proyecto,
                fe.nombre AS fase_nombre, dp.producto AS item_producto
         FROM programacion_planta pp
         LEFT JOIN usuarios       u  ON pp.id_operario      = u.id_usuario
-        LEFT JOIN maquinaria     m  ON pp.id_maquina       = m.id_maquina
         LEFT JOIN proyectos      pr ON pp.id_proyecto      = pr.id_proyecto
         LEFT JOIN fases_proyecto fp ON pp.id_fase_proyecto = fp.id_fase_proyecto
         LEFT JOIN fases_estandar fe ON fp.id_fase_estandar = fe.id_fase_estandar
@@ -239,16 +239,15 @@ export const getStats = async (_req, res) => {
       }))
 
       const [sinOperario] = await pool.query(`
-        SELECT pp.id_programacion, m.nombre AS maquina, pr.nombre AS proyecto
+        SELECT pp.id_programacion,${columnasEquipos()}, pr.nombre AS proyecto
         FROM programacion_planta pp
-        LEFT JOIN maquinaria m  ON pp.id_maquina  = m.id_maquina
         LEFT JOIN proyectos  pr ON pp.id_proyecto = pr.id_proyecto
         WHERE pp.fecha = CURDATE() AND pp.id_operario IS NULL AND pp.estado != 'cancelado'
         LIMIT 5`)
       sinOperario.forEach(t => items.push({
         tipo: 'turno_sin_operario', severidad: 'error',
         titulo: 'Turno sin operario asignado',
-        meta:   `${t.maquina || 'Máquina sin asignar'}${t.proyecto ? ` · ${t.proyecto}` : ''}`,
+        meta:   `${t.maquina || 'Sin equipo'}${t.proyecto ? ` · ${t.proyecto}` : ''}`,
         ruta:   '/programacion',
       }))
 

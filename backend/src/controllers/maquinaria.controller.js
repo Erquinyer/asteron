@@ -7,11 +7,17 @@ const BASE = `
          r.nombre                                  AS responsable,
          COUNT(mt.id_mantenimiento)               AS total_mantenimientos,
          MAX(mt.fecha)                             AS ultimo_mantenimiento,
-         SUM(pp.estado IN ('en_proceso','programado')) AS en_uso_hoy
+         -- Actividades que usan el equipo (programacion_equipos): en curso ahora, sea
+         -- cual sea su fecha (misma regla que la disponibilidad al iniciar), o
+         -- programadas para hoy. Subconsulta y no JOIN: un JOIN multiplicaba las filas
+         -- de mantenimientos y los contaba de más.
+         (SELECT COUNT(*) FROM programacion_equipos pe
+          JOIN programacion_planta pp ON pp.id_programacion = pe.id_programacion
+          WHERE pe.id_maquina = m.id_maquina
+            AND (pp.estado = 'en_proceso' OR (pp.fecha = CURDATE() AND pp.estado = 'programado'))) AS en_uso_hoy
   FROM maquinaria m
   LEFT JOIN usuarios            r  ON r.id_usuario  = m.id_responsable
-  LEFT JOIN mantenimientos      mt ON mt.id_maquina = m.id_maquina
-  LEFT JOIN programacion_planta pp ON pp.id_maquina = m.id_maquina AND pp.fecha = CURDATE()`
+  LEFT JOIN mantenimientos      mt ON mt.id_maquina = m.id_maquina`
 
 export const getAll = async (_req, res) => {
   try {

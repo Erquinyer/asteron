@@ -331,24 +331,24 @@ const seed = async () => {
   const item1Castrol = itemsPorProyecto[1][0]
   const item1Bosch    = itemsPorProyecto[2][0]
   await pool.query(`INSERT INTO programacion_planta
-    (fecha, id_operario, id_maquina, id_proyecto, id_fase_proyecto, tiempo_estimado, tiempo_real, porcentaje_avance, estado, observaciones) VALUES
+    (fecha, id_operario, id_proyecto, id_fase_proyecto, tiempo_estimado, tiempo_real, porcentaje_avance, estado, observaciones) VALUES
     -- P1 Castrol · fase "Pintura y acabados" (en_curso, 70%) = promedio de estos 2 turnos
-    (?, ?, (SELECT id_maquina FROM maquinaria WHERE codigo='EM-01'),
+    (?, ?,
      1, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=1 AND id_fase_estandar=7 AND id_detalle_pedido=${item1Castrol}),
      480, 460, 100, 'completado', 'Aplicación de base — marco exhibidor Castrol'),
-    (?, ?, (SELECT id_maquina FROM maquinaria WHERE codigo='EM-01'),
+    (?, ?,
      1, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=1 AND id_fase_estandar=7 AND id_detalle_pedido=${item1Castrol}),
      480, NULL, 40, 'en_proceso', 'Pintura electrostática — segunda mano'),
     -- P2 Bosch · fase "Soldadura MIG" (en_curso, 55%) = este único turno
-    (?, ?, (SELECT id_maquina FROM maquinaria WHERE codigo='EM-02'),
+    (?, ?,
      2, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=2 AND id_fase_estandar=5 AND id_detalle_pedido=${item1Bosch}),
      480, NULL, 55, 'en_proceso', 'Soldadura laterales display Bosch'),
     -- P2 Bosch · fase "Lijado y preparación" (pendiente, 0%) — sin iniciar: el equipo lo elige el operario
-    (?, ?, NULL,
+    (?, ?,
      2, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=2 AND id_fase_estandar=6 AND id_detalle_pedido=${item1Bosch}),
      240, NULL, 0, 'programado', 'Corte de perfilería cuadrada 20x20'),
     -- P5 LEGO · fase "Soldadura MIG" (pendiente, 0%) — sin iniciar: el equipo lo elige el operario
-    (?, ?, NULL,
+    (?, ?,
      5, (SELECT id_fase_proyecto FROM fases_proyecto WHERE id_proyecto=5 AND id_fase_estandar=5),
      300, NULL, 0, 'programado', 'Preparación de piezas antes de soldadura')`,
     [today, uid['soldador1@macromet.com.co'],
@@ -356,6 +356,18 @@ const seed = async () => {
      today, uid['soldador2@macromet.com.co'],
      today, uid['soldador3@macromet.com.co'],
      today, uid['ayudante@macromet.com.co']])
+  // Equipos usados por las actividades ya iniciadas o completadas (programacion_equipos):
+  // las programadas no tienen, los elige el operario al iniciar (SC-01/SC-02).
+  await pool.query(`DELETE FROM programacion_equipos`)
+  await pool.query(`INSERT INTO programacion_equipos (id_programacion, id_maquina)
+    SELECT pp.id_programacion, m.id_maquina
+    FROM programacion_planta pp
+    JOIN maquinaria m ON m.codigo = CASE pp.observaciones
+      WHEN 'Aplicación de base — marco exhibidor Castrol' THEN 'EM-01'
+      WHEN 'Pintura electrostática — segunda mano'        THEN 'EM-01'
+      WHEN 'Soldadura laterales display Bosch'            THEN 'EM-02'
+    END
+    WHERE pp.estado IN ('en_proceso','completado')`)
   // Las actividades ya iniciadas o completadas deben tener sus horas registradas,
   // igual que las deja programacion.controller.js updateEstado.
   await pool.query(`UPDATE programacion_planta SET hora_inicio = updated_at WHERE estado = 'en_proceso'`)

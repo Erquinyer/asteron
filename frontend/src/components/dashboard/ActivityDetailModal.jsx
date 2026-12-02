@@ -95,9 +95,9 @@ export default function ActivityDetailModal({ item, onClose }) {
             </div>
             <div>
               <p className="font-mono text-[9px] font-semibold uppercase
-                tracking-[.08em] text-faint mb-1">Máquina / Equipo</p>
+                tracking-[.08em] text-faint mb-1">Herramientas</p>
               <p className="text-[13px] font-medium text-ink">
-                {item.maquina_codigo ? `[${item.maquina_codigo}] ` : ''}{item.maquina || 'Sin asignar'}
+                {item.maquina || 'Sin herramienta'}
               </p>
             </div>
             <div>
