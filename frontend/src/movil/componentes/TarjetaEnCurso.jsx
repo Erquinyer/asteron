@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, CheckCircle2, PlayCircle, Wrench } from 'lucide-react'
+import { AlertCircle, Camera, CheckCircle2, CloudUpload, PlayCircle, Wrench } from 'lucide-react'
 import { TIPOS_PERMITIDOS } from '../../utils/fotos'
 import { cronometro, duracion, equiposDe } from '../formato'
 
@@ -48,8 +48,11 @@ function ControlAvance({ valor, deshabilitado, onGuardar }) {
   )
 }
 
-// La actividad en curso, fija arriba (diseño de referencia 02)
-export default function TarjetaEnCurso({ item, enLinea, onGuardarAvance, onFoto, onCompletar }) {
+// La actividad en curso, fija arriba (diseño de referencia 02). Sin señal (SC-05)
+// sigue funcionando: lo que se hace queda en la cola ("Pendiente de enviar") y, si
+// al enviar hay un conflicto, se muestra aquí mismo (ajuste 4 del análisis).
+export default function TarjetaEnCurso({ item, onGuardarAvance, onFoto, onCompletar, onElegirHerramienta, onDescartar }) {
+  const conflicto = item._conflicto
   const transcurrido = useTranscurrido(item.hora_inicio)
   const entradaFoto = useRef(null)
   const estimadoMs = (item.tiempo_estimado || 0) * 60000
@@ -60,8 +63,15 @@ export default function TarjetaEnCurso({ item, enLinea, onGuardarAvance, onFoto,
     <section aria-label={`En curso: ${item.fase_nombre || 'Actividad'}`}
       className="rounded-card bg-primary text-white p-5 shadow-btn space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[13px] font-semibold uppercase tracking-wide">
-          <PlayCircle size={16} aria-hidden="true" /> En curso
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[13px] font-semibold uppercase tracking-wide">
+            <PlayCircle size={16} aria-hidden="true" /> En curso
+          </span>
+          {item._pendiente && !conflicto && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning px-2.5 py-1 text-[12px] font-semibold">
+              <CloudUpload size={14} aria-hidden="true" /> Pendiente de enviar
+            </span>
+          )}
         </span>
         {item.tiempo_estimado > 0 && (
           <span className="font-mono text-[13px] text-white/80">Estimado {duracion(item.tiempo_estimado)}</span>
@@ -105,15 +115,31 @@ export default function TarjetaEnCurso({ item, enLinea, onGuardarAvance, onFoto,
       )}
 
       {/* key: si el avance cambia en el servidor (otra persona, otra pestaña), el control se reinicia */}
-      <ControlAvance key={item.porcentaje_avance} valor={item.porcentaje_avance} deshabilitado={!enLinea}
+      {conflicto && (
+        <div role="alert" className="rounded-control bg-white text-ink p-4 border-2 border-error">
+          <p className="flex items-center gap-2 text-[15px] font-semibold text-error">
+            <AlertCircle size={18} aria-hidden="true" /> No se pudo {conflicto.tipo === 'iniciar' ? 'iniciar' : 'enviar'}
+          </p>
+          <p className="text-[15px] mt-1">{conflicto.error?.mensaje}</p>
+          {conflicto.error?.herramienta && (
+            <p className="text-[13px] text-muted mt-1">Se conservará la hora de inicio de las {new Date(conflicto.creada).toTimeString().slice(0, 5)}.</p>
+          )}
+          <button type="button" className="mt-3 h-12 w-full rounded-control bg-error text-white text-[15px] font-semibold"
+            onClick={() => (conflicto.error?.herramienta ? onElegirHerramienta(item) : onDescartar(conflicto))}>
+            {conflicto.error?.herramienta ? 'Elegir herramienta' : 'Descartar'}
+          </button>
+        </div>
+      )}
+
+      <ControlAvance key={item.porcentaje_avance} valor={item.porcentaje_avance} deshabilitado={Boolean(conflicto)}
         onGuardar={(avance) => onGuardarAvance(item, avance)} />
 
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => entradaFoto.current?.click()} disabled={!enLinea}
+        <button type="button" onClick={() => entradaFoto.current?.click()}
           className="h-14 rounded-card bg-white/15 text-white text-[16px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
           <Camera size={20} aria-hidden="true" /> Tomar foto
         </button>
-        <button type="button" onClick={() => onCompletar(item)} disabled={!enLinea}
+        <button type="button" onClick={() => onCompletar(item)} disabled={Boolean(conflicto)}
           className="h-14 rounded-card bg-white text-primary text-[16px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60">
           <CheckCircle2 size={20} aria-hidden="true" /> Completar
         </button>

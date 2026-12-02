@@ -12,8 +12,10 @@ export const getActividadesFase = (idFase)      => api.get(`/programacion/fase/$
 export const getEquiposTurno     = (id)          => api.get(`/programacion/${id}/equipos`)
 export const createProgramacion = (data)        => api.post('/programacion', data)
 export const updateProgramacion = (id, data)    => api.put(`/programacion/${id}`, data)
-export const updateEstadoTurno  = (id, data)    => api.patch(`/programacion/${id}/estado`, data)
-export const updateAvanceTurno  = (id, porcentaje_avance) => api.patch(`/programacion/${id}/avance`, { porcentaje_avance })
+// config: { cola: true } para los envíos de la cola sin conexión (ver api/axios.js)
+export const updateEstadoTurno  = (id, data, config) => api.patch(`/programacion/${id}/estado`, data, config)
+export const updateAvanceTurno  = (id, porcentaje_avance, extra = {}, config) =>
+  api.patch(`/programacion/${id}/avance`, { porcentaje_avance, ...extra }, config)
 export const deleteProgramacion = (id)          => api.delete(`/programacion/${id}`)
 export const corregirTiempos    = (id, data)    => api.patch(`/programacion/${id}/tiempos`, data)
 export const getCorrecciones    = (id)          => api.get(`/programacion/${id}/correcciones`)

@@ -4,7 +4,8 @@ import { botonSecundario, tarjeta } from '../estilos'
 
 // Una actividad programada (diseño de referencia 02). Estado con color + ícono +
 // palabra: "Programada" hoy, "Atrasada" si su día ya pasó, o la fecha si es futura.
-export default function TarjetaProgramada({ item, hoy, enLinea, onIniciar }) {
+// Se puede iniciar sin señal (SC-05); no, si hay otra en curso (bloqueo).
+export default function TarjetaProgramada({ item, hoy, bloqueo, onIniciar }) {
   const dia = isoDia(item.fecha)
   const estado = dia === hoy ? { texto: 'Programada', Icono: Clock, clase: 'bg-surface2 text-muted' }
     : dia < hoy ? { texto: `Atrasada · ${fechaCorta(dia)}`, Icono: AlertTriangle, clase: 'bg-warning/15 text-warning' }
@@ -28,11 +29,12 @@ export default function TarjetaProgramada({ item, hoy, enLinea, onIniciar }) {
         </p>
       )}
       {item.observaciones && <p className="text-[14px] text-ink mt-2 line-clamp-3">{item.observaciones}</p>}
-      <button type="button" onClick={() => onIniciar(item)} disabled={!enLinea}
+      <button type="button" onClick={() => onIniciar(item)} disabled={Boolean(bloqueo)}
         aria-label={`Iniciar ${item.fase_nombre || 'actividad'}${item.proyecto ? ` de ${item.proyecto}` : ''}`}
         className={`${botonSecundario} mt-4 text-primary`}>
         <Play size={18} aria-hidden="true" /> Iniciar
       </button>
+      {bloqueo && <p className="text-[13px] text-muted mt-2 text-center">{bloqueo}</p>}
     </li>
   )
 }

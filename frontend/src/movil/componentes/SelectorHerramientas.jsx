@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Info, Play, Search } from 'lucide-react'
+import { AlertTriangle, Check, Info, Play, Search } from 'lucide-react'
 import Spinner from '../../components/ui/Spinner'
 import { CATEGORIAS, TODAS, useSeleccionHerramientas } from '../../components/programacion/useSeleccionHerramientas'
 import HojaInferior from './HojaInferior'
@@ -7,18 +7,21 @@ import { botonPrincipal, campo } from '../estilos'
 
 // "¿Qué herramientas vas a usar?" en el celular (diseño de referencia 03). Misma
 // lógica que el modal de la web (useSeleccionHerramientas); cambia la forma:
-// hoja desde abajo, filas grandes y botón fijo al alcance del pulgar.
-export default function SelectorHerramientas({ item, onConfirmar, onClose }) {
+// hoja desde abajo, filas grandes y botón fijo al alcance del pulgar. Sin señal
+// usa la última copia (cargar) y avisa que la disponibilidad no está confirmada.
+export default function SelectorHerramientas({ item, cargar, onConfirmar, onClose }) {
   const {
     datos, error, elegidos, alternar, busqueda, setBusqueda, categoria, setCategoria,
-    verTodas, setVerTodas, maximo, visibles, falta,
-  } = useSeleccionHerramientas(item)
+    verTodas, setVerTodas, maximo, visibles, falta, porId,
+  } = useSeleccionHerramientas(item, cargar)
   const [enviando, setEnviando] = useState(false)
 
   const confirmar = async () => {
     if (falta) return
     setEnviando(true)
-    const listo = await onConfirmar(item, elegidos)
+    // Con los nombres: si se guarda sin señal, la tarjeta los muestra antes de enviar
+    const equipos = elegidos.map(id => ({ id_maquina: id, nombre: porId.get(id)?.nombre }))
+    const listo = await onConfirmar(item, elegidos, equipos)
     setEnviando(false)
     if (listo) onClose()
   }
@@ -34,6 +37,12 @@ export default function SelectorHerramientas({ item, onConfirmar, onClose }) {
 
       {datos && (
         <>
+          {datos.sin_confirmar && (
+            <div role="note" className="flex items-start gap-2 rounded-control bg-warning/10 border border-warning/40 px-4 py-3 mb-3">
+              <AlertTriangle size={18} className="text-warning shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-[15px] text-ink">Sin señal: disponibilidad sin confirmar. Se revisa al enviar; si alguien ya la tomó, eliges otra.</p>
+            </div>
+          )}
           <div className="flex items-start gap-2 rounded-control bg-secondary/10 border border-secondary/30 px-4 py-3 mb-4">
             <Info size={18} className="text-secondary shrink-0 mt-0.5" aria-hidden="true" />
             <p className="text-[15px] text-ink">
