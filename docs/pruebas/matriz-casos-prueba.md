@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (26 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (28 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -74,6 +74,8 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-24 | Ninguna herramienta de la categoría de la fase (SC-02) | Unitario (backend) | Negativo | Soldadora + pulidora en Corte | `updateEstado` en_proceso | 400 "al menos un equipo de maquinaria pesada" y rollback | 400 | ✅ Pasa |
 | CP-UNIT-25 | Herramientas ocupadas o más de 10 (SC-02) | Unitario (backend) | Negativo | Dos ocupadas; 11 herramientas | `updateEstado` en_proceso | 409 que nombra las ocupadas; 400 máximo 10 sin tocar la BD | Como se espera | ✅ Pasa |
 | CP-UNIT-26 | Buscar y filtrar herramientas (SC-02) | Componente (frontend) | Positivo y negativo | 4 herramientas, 1 no disponible | `IniciarActividadModal.test.jsx` (8 pruebas) | Búsqueda sin tildes; filtro por categoría; varias; exige la categoría de la fase | Como se espera | ✅ Pasa |
+| CP-UNIT-27 | El operario solo ve sus actividades (SC-03) | Unitario (backend) | Positivo y negativo | Operario id 8; Coordinador de Planta; Ejecutivo Comercial | `getAll`, `getByFase`, `getEquipos`, `getCorrecciones` — `backend/tests/programacion.controller.test.js` (6 pruebas) | Al operario se le agrega `pp.id_operario = ?` con su id; la actividad de otro responde 404 en equipos; coordinación y quien tiene Proyectos no se filtran | Como se espera | ✅ Pasa |
+| CP-UNIT-28 | "Programación de hoy" del Dashboard por operario (SC-03) | Unitario (backend) | Positivo | Operario id 8; Coordinador de Planta | `getStats` — `backend/tests/dashboard.controller.test.js` (2 pruebas) | El operario recibe solo las suyas; la coordinación, todas las del día | Como se espera | ✅ Pasa |
 | CP-INT-06 | Migración y flujo con MySQL real (SC-02) | Integración (manual) | Positivo | Base de desarrollo | `migrate_equipos_actividad.js` dos veces; operario inicia con taladro + tronzadora; otro intenta el taladro | Copia 3 equipos y quita la columna; 2.ª vez no hace nada; 200 con dos herramientas; 409 al segundo operario | Como se espera (1 dic 2026) | ✅ Pasa |
 
 ## 3. Integración con MySQL real (5 casos)
