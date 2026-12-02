@@ -47,7 +47,8 @@ docs/
 │   ├── informe-proyecto.md       ← informe v2: análisis, BD (diccionario y ER), arquitectura, requisitos y casos de uso
 │   ├── propuesta-tecnica.md      ← propuesta técnica de jun 2025
 │   ├── app-movil.md              ← app iOS/Android con Capacitor
-│   └── img/                      ← diagramas del informe
+│   ├── app-movil-analisis.md     ← análisis y diseño de la nueva interfaz móvil (fases)
+│   └── img/                      ← diagramas del informe y pantallas móviles (img/movil/)
 ├── gestion/
 │   ├── metodologia-desarrollo.md
 │   ├── historias-usuario.md      ← HU-01 a HU-28 con criterios de aceptación
