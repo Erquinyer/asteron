@@ -6,7 +6,7 @@ import { firmarToken } from '../../src/utils/token.js'
 // toda su regla de negocio (validarTurnoInterno/crearTurnoInterno), la
 // más densa del backend y la única sin ningún test todavía. BD aislada
 // con un pool simulado (vi.mock): no necesita Docker ni MySQL real.
-vi.mock('../../src/config/db.js', () => ({ default: { query: vi.fn() } }))
+vi.mock('../../src/config/db.js', () => ({ default: { query: vi.fn(), getConnection: vi.fn() } }))
 
 // No depende de .env: en CI no existe, así que el secreto se fija aquí
 // (mismo patrón que auth.controller.test.js y seguridad-y-errores.test.js).
@@ -100,16 +100,37 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
     expect(res.body.message).toMatch(/ya está completada/i)
   })
 
-  it('400 si la fase requiere equipo (categoria_equipo no nulo) y no se envía id_maquina', async () => {
-    pool.query.mockResolvedValueOnce([[{ estado: 'pendiente', requiere_turno: 1, categoria_equipo: 'equipo_mig' }]])
+  it('201 sin id_maquina aunque la fase use equipo: lo elige el operario al iniciar', async () => {
+    pool.query
+      .mockResolvedValueOnce([[{ estado: 'pendiente', requiere_turno: 1, categoria_equipo: 'equipo_mig' }]]) // fase
+      .mockResolvedValueOnce([[undefined]])          // operario libre
+      .mockResolvedValueOnce([{ insertId: 43 }])     // INSERT
+      .mockResolvedValueOnce([[]])                   // recomputeFase: turnos de la fase
+      .mockResolvedValueOnce([[{ id_programacion: 43, id_maquina: null }]]) // SELECT final
 
     const res = await request(app)
       .post('/api/programacion')
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
       .send({ fecha: mañana(), id_operario: 5, id_proyecto: 3, id_fase_proyecto: 7 }) // sin id_maquina
 
+    expect(res.status).toBe(201)
+    const insert = pool.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO programacion_planta'))
+    expect(insert[1][2]).toBeNull() // id_maquina vacío
+  })
+
+  it('400 si el equipo sugerido no es de la categoría que exige la fase', async () => {
+    pool.query
+      .mockResolvedValueOnce([[{ estado: 'pendiente', requiere_turno: 1, categoria_equipo: 'equipo_mig' }]]) // fase
+      .mockResolvedValueOnce([[undefined]])                                        // operario libre
+      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo
+
+    const res = await request(app)
+      .post('/api/programacion')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+      .send({ fecha: mañana(), id_operario: 5, id_maquina: 10, id_proyecto: 3, id_fase_proyecto: 7 })
+
     expect(res.status).toBe(400)
-    expect(res.body.message).toMatch(/requiere seleccionar un equipo/i)
+    expect(res.body.message).toMatch(/categoría/)
   })
 
   it('409 si el operario ya tiene una actividad asignada ese día', async () => {
@@ -127,6 +148,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
   it('409 si la máquina ya está reservada ese día en otra actividad', async () => {
     pool.query
       .mockResolvedValueOnce([[undefined]]) // operario libre
+      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo usable
       .mockResolvedValueOnce([[{ 1: 1 }]])  // máquina ocupada
 
     const res = await request(app)
@@ -141,6 +163,7 @@ describe('POST /api/programacion — crea un turno (validarTurnoInterno)', () =>
   it('201 caso feliz: crea el turno cuando no hay conflictos', async () => {
     pool.query
       .mockResolvedValueOnce([[undefined]])                 // operario libre
+      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo usable
       .mockResolvedValueOnce([[undefined]])                 // máquina libre
       .mockResolvedValueOnce([{ insertId: 42 }])             // INSERT
       .mockResolvedValueOnce([[{ id_programacion: 42, estado: 'programado' }]]) // SELECT final
@@ -168,6 +191,7 @@ describe('PUT /api/programacion/:id — regla "la fecha solo se revalida si camb
     pool.query
       .mockResolvedValueOnce([[{ estado: 'programado', fecha: fechaAntigua, id_fase_proyecto: null }]]) // SELECT actual
       .mockResolvedValueOnce([[undefined]]) // operario libre
+      .mockResolvedValueOnce([[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]) // equipo usable
       .mockResolvedValueOnce([[undefined]]) // máquina libre
       .mockResolvedValueOnce([{ affectedRows: 1 }])          // UPDATE
       .mockResolvedValueOnce([[{ id_programacion: 1, observaciones: 'actualizado' }]]) // SELECT final
@@ -242,5 +266,69 @@ describe('GET /api/programacion — filtros de la vista', () => {
       .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
 
     expect(consultaTurnos()[1]).toEqual(['2026-10-01', '2026-10-31', 7])
+  })
+})
+
+describe('PATCH /api/programacion/:id/estado — el operario inicia y completa SUS actividades', () => {
+  const tokenOperario = (id = 5) => firmarToken({ id, correo: 'soldador1@macromet.com.co', rol: 'Operario' })
+  // Responde cada consulta según un fragmento de su SQL
+  const responder = (reglas) => async (sql) => (reglas.find(([f]) => sql.includes(f)) || [null, [[]]])[1]
+  const turno = (extra) => ['SELECT id_operario, estado FROM programacion_planta', [[{ id_operario: 5, estado: 'programado', ...extra }]]]
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    const conn = { query: (...a) => pool.query(...a), beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() }
+    pool.getConnection.mockResolvedValue(conn)
+  })
+
+  it('200: el operario inicia su actividad eligiendo el equipo', async () => {
+    pool.query.mockImplementation(responder([
+      turno(),
+      ['pp.id_maquina, pp.hora_inicio', [[{ fecha: new Date(), id_fase_proyecto: null, id_operario: 5, id_maquina: null, hora_inicio: null }]]],
+      ['FROM maquinaria WHERE id_maquina', [[{ categoria: 'equipo_mig', estado: 'activa' }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado: 'en_proceso', id_maquina: 22 })
+
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ message: 'Estado actualizado', id_maquina: 22 })
+  })
+
+  it('403 si el operario intenta iniciar la actividad de otra persona', async () => {
+    pool.query.mockImplementation(responder([turno({ id_operario: 8 })]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado: 'en_proceso', id_maquina: 22 })
+
+    expect(res.status).toBe(403)
+    expect(res.body.message).toMatch(/tus propias actividades/)
+  })
+
+  it('409 si el operario intenta iniciar una actividad que ya no está programada', async () => {
+    pool.query.mockImplementation(responder([turno({ estado: 'completado' })]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado: 'en_proceso' })
+
+    expect(res.status).toBe(409)
+  })
+
+  it('409 si el operario intenta completar una actividad que no ha iniciado', async () => {
+    pool.query.mockImplementation(responder([turno({ estado: 'programado' })]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado: 'completado', tiempo_real: 999 })
+
+    expect(res.status).toBe(409)
+    expect(res.body.message).toMatch(/ya inició/)
+  })
+
+  it.each(['cancelado', 'programado'])('403: el operario no puede pasar una actividad a "%s"', async (estado) => {
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ estado })
+
+    expect(res.status).toBe(403)
+    expect(pool.query).not.toHaveBeenCalled()
   })
 })

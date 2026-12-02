@@ -87,9 +87,6 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
     if (form.id_proyecto && !form.id_fase_proyecto) {
       toast.error('Selecciona la fase específica del proyecto'); return
     }
-    if (maquinaRequerida && !form.id_maquina) {
-      toast.error('Esta fase requiere seleccionar un equipo'); return
-    }
     setSaving(true)
     try {
       turno ? await updateProgramacion(turno.id_programacion, form) : await createProgramacion(form)
@@ -152,8 +149,9 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
     }))),
   ]
 
-  // La fase elegida determina si hace falta equipo y de qué categoría —
-  // sin fase (turno "suelto", sin proyecto) se sigue exigiendo como siempre.
+  // La fase elegida determina si la actividad usa equipo y de qué categoría (sin
+  // fase, cualquiera). El equipo es opcional al programar: si se deja vacío, el
+  // operario lo elige al iniciar (IniciarActividadModal); si se elige, queda sugerido.
   const maquinaRequerida = !faseSeleccionada || faseSeleccionada.categoria_equipo !== null
   const maqActivas = maquinas.filter(m => ['activa', 'sin_asignar'].includes(m.estado) && !esOcupadaMaquina(m.id_maquina)
     && (!faseSeleccionada?.categoria_equipo || m.categoria === faseSeleccionada.categoria_equipo))
@@ -256,11 +254,11 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
           </div>
 
           <div>
-            <label className={labelCls}>Máquina / Equipo{maquinaRequerida ? ' *' : ''}</label>
+            <label className={labelCls}>Máquina / Equipo (opcional)</label>
             <select aria-label="Máquina / Equipo" name="id_maquina" value={form.id_maquina} onChange={set}
-              required={maquinaRequerida} className={inputCls}
+              className={inputCls}
             >
-              <option value="">{maquinaRequerida ? 'Seleccionar equipo' : 'Sin equipo específico'}</option>
+              <option value="">{maquinaRequerida ? 'Que la elija el operario al iniciar' : 'Sin equipo específico'}</option>
               {maqActivas.map(m => (
                 <option key={m.id_maquina} value={m.id_maquina}>
                   {m.codigo ? `[${m.codigo}] ` : ''}{m.nombre}
@@ -268,11 +266,9 @@ export default function TurnoModal({ fecha, turno, usuarios, maquinas, proyectos
               ))}
             </select>
             <p className="text-[11px] text-faint mt-1">
-              {faseSeleccionada
-                ? maquinaRequerida
-                  ? 'Solo se muestra el equipo del tipo que usa esta fase, disponible ese día.'
-                  : 'Esta fase no requiere un equipo específico.'
-                : 'Solo se muestran los operarios y equipos disponibles ese día.'}
+              {maquinaRequerida
+                ? 'Si eliges uno, queda sugerido: el operario lo confirma o lo cambia al iniciar. Solo se muestra el equipo del tipo que usa esta fase, disponible ese día.'
+                : 'Esta fase no requiere un equipo específico.'}
             </p>
           </div>
 
