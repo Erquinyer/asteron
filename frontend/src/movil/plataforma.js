@@ -5,10 +5,10 @@ import { Capacitor } from '@capacitor/core'
 // siguen viendo la interfaz web. En el navegador, /m se puede abrir para probarla.
 export const ROLES_APP_MOVIL = ['Operario']
 
-// Se activa en la entrega 3 (pantalla Hoy del operario). Mientras esté en false,
-// la app nativa sigue mostrando la interfaz web: sin Hoy, el operario no tendría
-// cómo iniciar sus actividades.
-export const INTERFAZ_MOVIL_ACTIVA = false
+// Interruptor general: en false, la app nativa vuelve a mostrar la interfaz web a
+// todos (por ejemplo, si una versión de la interfaz móvil sale con un problema).
+// Se activó en la entrega 3, con la pantalla Hoy del operario.
+export const INTERFAZ_MOVIL_ACTIVA = true
 
 export const esAppNativa        = () => Capacitor.isNativePlatform()
 export const tieneInterfazMovil = (rol) => ROLES_APP_MOVIL.includes(rol)

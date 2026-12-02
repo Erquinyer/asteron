@@ -4,7 +4,7 @@
 |---|---|
 | **Fecha** | 2 dic 2026 |
 | **Autor** | Gabriel Leal (Product Owner), con apoyo de Claude Code |
-| **Estado** | Fase 0 cerrada el 2 dic 2026: decisiones (7.1) y diseño de referencia (10). Plan de la fase 1 (11) aprobado; entregas 1 y 2 hechas, sigue la 3 |
+| **Estado** | Fase 0 cerrada el 2 dic 2026: decisiones (7.1) y diseño de referencia (10). Fase 1 con conexión terminada (11.1); siguen la 1b y la 2 |
 | **Alcance** | **Fuera del MVP.** Es una mejora posterior a la entrega SENA |
 | **Relacionado** | [`app-movil.md`](app-movil.md) (empaquetado actual con Capacitor) |
 
@@ -464,12 +464,18 @@ Fase 1 = operario con conexión. Tres entregas, cada una con su rama, pruebas, d
 
 ### 11.1 Estado de las entregas
 
-| Entrega | Estado |
-|---|---|
-| 1. Avance del operario (SC-04) | ✅ En `main` (PR #63/#64) |
-| 2. Base móvil | ✅ `frontend/src/movil/`: `plataforma.js` (detección, `rutaInicio`, `rutaLogin`, recordar correo), `estilos.js` (clases con los tokens de la web y botones de 56 px), `LoginMovil`, `LayoutMovil` (pestañas, aviso sin conexión, política de datos, pantalla "versión web"), `AlertasMovil`, `PerfilMovil` (contraseña, tema oscuro, cerrar sesión), `HojaInferior`. Rutas `/m/login` y `/m/*` |
-| 3. Hoy del operario | Pendiente |
+| Entrega | Estado | Jira |
+|---|---|---|
+| Épica de la app móvil | En curso | [SCRUM-42](https://asteron-macromet.atlassian.net/browse/SCRUM-42) |
+| 0. Análisis y diseño | ✅ | [SCRUM-43](https://asteron-macromet.atlassian.net/browse/SCRUM-43) |
+| 1. Avance del operario (SC-04) | ✅ En `main` (PR #63/#64) | [SCRUM-41](https://asteron-macromet.atlassian.net/browse/SCRUM-41) |
+| 2. Base móvil | ✅ `frontend/src/movil/`: `plataforma.js` (detección, `rutaInicio`, `rutaLogin`, recordar correo), `estilos.js` (clases con los tokens de la web y botones de 56 px), `LoginMovil`, `LayoutMovil` (pestañas, aviso sin conexión, política de datos, pantalla "versión web"), `AlertasMovil`, `PerfilMovil` (contraseña, tema oscuro, cerrar sesión), `HojaInferior`. Rutas `/m/login` y `/m/*` (PR #65/#66) | [SCRUM-44](https://asteron-macromet.atlassian.net/browse/SCRUM-44) |
+| 3. Hoy del operario | ✅ `HoyOperario` (en curso fija con cronómetro, herramientas y avance; programadas de hoy; pendientes de otros días plegadas), `SelectorHerramientas` (misma lógica que la web: `useSeleccionHerramientas`), `CompletarActividad` (resumen de tiempos y hasta 3 fotos), foto durante la actividad. **Interfaz móvil activada** en la app nativa | [SCRUM-45](https://asteron-macromet.atlassian.net/browse/SCRUM-45) |
+| 1b. Sin conexión | Por hacer | [SCRUM-46](https://asteron-macromet.atlassian.net/browse/SCRUM-46) |
+| 2. Coordinación | Por hacer | [SCRUM-47](https://asteron-macromet.atlassian.net/browse/SCRUM-47) |
 
-**La interfaz móvil todavía no se activa en la app nativa** (`INTERFAZ_MOVIL_ACTIVA = false` en `plataforma.js`): sin la pantalla Hoy, el operario no tendría cómo iniciar sus actividades. Se activa al cerrar la entrega 3. Mientras tanto se prueba en el navegador en `http://localhost:5173/m/login`.
+**La interfaz móvil está activa** (`INTERFAZ_MOVIL_ACTIVA = true` en `plataforma.js`): dentro de la app nativa, el operario entra a `/m` y los demás roles siguen viendo la web. Si una versión sale con un problema, ponerlo en `false` devuelve a todos a la web. En el navegador se prueba en `http://localhost:5173/m/login`.
+
+Diferencias con el diseño de referencia, decididas al programar: el avance va de 0 a 90 % (el 100 % es completar); "Desliza para actualizar" se reemplazó por recarga automática cada minuto y al volver a la app; completar no lleva "Observación" (el API no la guarda al completar) sino una descripción opcional de las fotos.
 
 Reglas que se mantienen: la web no cambia; el backend no pierde ninguna validación; los umbrales de cobertura no bajan; cada entrega actualiza `docs/`, `CLAUDE.md` y la guía de estudio.
