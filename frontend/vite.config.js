@@ -26,11 +26,13 @@ export default defineConfig({
       // (Sidebar, TopBar, páginas, hooks, router guards) para cerrar esto.
       // Sube con las pruebas de evidencias, teclado y login (gabriel/develop):
       // lines 7,4% · statements 6,9% · functions 5,3% · branches 5,87%.
+      // Sube con las pruebas de IniciarActividadModal (equipo elegido al iniciar):
+      // lines 11,9% · statements 10,9% · functions 7,5% · branches 8%.
       thresholds: {
-        lines: 7,
-        functions: 5,
-        branches: 5,
-        statements: 6,
+        lines: 11,
+        functions: 7,
+        branches: 7,
+        statements: 10,
       },
     },
   },

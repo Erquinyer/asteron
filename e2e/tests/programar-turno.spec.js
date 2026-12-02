@@ -45,16 +45,33 @@ test('no debe ofrecer un operario que ya tiene un turno ese día', async ({ page
   await expect(programacion.operario.getByRole('option', { name: ocupado.operario.nombre })).toHaveCount(0);
 });
 
-test('debe avisar que la fase exige un equipo cuando no se elige máquina', async ({ page, api }) => {
-  // Arrange
-  const { operario, proyecto } = await crearEscenarioTurno(api);
+test('debe programar sin equipo y preguntar qué herramienta usar al iniciar la actividad', async ({ page, api }) => {
+  // Arrange — "Corte" usa maquinaria pesada; la coordinación no elige ninguna
+  const { operario, maquina, proyecto } = await crearEscenarioTurno(api);
   const programacion = new ProgramacionPage(page);
   await programacion.goto();
   await programacion.abrirNuevaActividad();
-
-  // Act — "Corte" usa maquinaria pesada, pero no se elige ninguna
   await programacion.elegirProyectoYFase(proyecto);
   await programacion.operario.selectOption({ label: operario.nombre });
+  await programacion.guardar.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Actividad programada' })).toBeVisible();
+  await programacion.abrirGrupo(proyecto);
+  const grupo = programacion.grupoProyecto(proyecto).locator('..');
+  await expect(grupo).toContainText('La elige el operario');
+
+  // Act — al iniciar se pregunta el equipo y se elige el de la fase
+  await grupo.getByRole('button', { name: 'Iniciar', exact: true }).click();
+  const pregunta = page.getByRole('dialog', { name: '¿Qué herramienta vas a usar?' });
+  await expect(pregunta.getByRole('button', { name: 'Iniciar actividad' })).toBeDisabled();
+  await pregunta.getByRole('radio', { name: new RegExp(maquina.nombre) }).check();
+  await pregunta.getByRole('button', { name: 'Iniciar actividad' }).click();
+
+  // Assert — queda en curso con el equipo elegido
+  await expect(page.getByRole('status').filter({ hasText: 'Actividad iniciada' })).toBeVisible();
+  await expect(pregunta).toBeHidden();
+  await expect(grupo).toContainText(maquina.nombre);
+  await expect(grupo).toContainText('En proceso');
+});
   await programacion.guardar.click();
 
   // Assert — el aviso se ve y el modal sigue abierto para corregir

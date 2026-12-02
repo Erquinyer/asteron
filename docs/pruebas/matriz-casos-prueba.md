@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (12 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (19 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -60,6 +60,13 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-10 | Login: mismo mensaje con correo inexistente o clave incorrecta | Unitario | Negativo | Correo inexistente / clave equivocada | `auth.login` — `backend/tests/auth.controller.test.js` | 401 con el mismo mensaje en ambos | 401 idéntico | ✅ Pasa |
 | CP-UNIT-11 | Formulario de login vacío | Componente (frontend) | Negativo | Campos vacíos | Clic en "Iniciar sesión" — `frontend/src/components/Login.test.jsx` | Muestra los campos obligatorios y no llama al API | Sin llamada al API | ✅ Pasa |
 | CP-UNIT-12 | Rol sin permisos | Unitario (frontend) | Negativo | Rol que no está en `ROLE_PERMISSIONS` | `canAccess` — `frontend/src/config/permissions.test.js` | Deniega cualquier módulo | Denegado | ✅ Pasa |
+| CP-UNIT-13 | Iniciar sin equipo en una fase que lo exige (SC-01) | Unitario (backend) | Negativo | Fase Corte, actividad sin equipo | `updateEstado` en_proceso sin `id_maquina` — `backend/tests/programacion.controller.test.js` | 400 "Elige la máquina o herramienta…" y no actualiza | 400, sin UPDATE | ✅ Pasa |
+| CP-UNIT-14 | El operario elige el equipo al iniciar (SC-01) | Unitario (backend) | Positivo | Fase Corte, `id_maquina: 12` usable | `updateEstado` en_proceso con `id_maquina` | Guarda el equipo; la consulta usa `FOR UPDATE` dentro de una transacción | Guardado con bloqueo | ✅ Pasa |
+| CP-UNIT-15 | Equipo de otra categoría o en mantenimiento (SC-01) | Unitario (backend) | Negativo | Equipo MIG en fase Corte; equipo en mantenimiento | `updateEstado` en_proceso | 400 (categoría) y 409 (en mantenimiento) | 400 y 409 | ✅ Pasa |
+| CP-UNIT-16 | Equipo ocupado o reservado por otra actividad (SC-01) | Unitario (backend) | Negativo | Equipo en uso en otra actividad | `updateEstado` en_proceso | 409 y `rollback` de la transacción | 409 con rollback | ✅ Pasa |
+| CP-UNIT-17 | Operario inicia la actividad de otra persona (SC-01) | API (Supertest) | Negativo | Token Operario id 5; actividad de id 8 | `PATCH /api/programacion/50/estado` — `backend/tests/api/programacion.test.js` | 403 "Solo puedes iniciar o completar tus propias actividades" | 403 | ✅ Pasa (mutación detectada) |
+| CP-UNIT-18 | Operario completa sin haber iniciado, o cancela (SC-01) | API (Supertest) | Negativo | Token Operario; actividad programada | `PATCH …/estado` completado / cancelado | 409 / 403 | 409 / 403 | ✅ Pasa |
+| CP-UNIT-19 | Modal "¿Qué herramienta vas a usar?" (SC-01) | Componente (frontend) | Positivo y negativo | Equipos disponibles y no disponibles | `frontend/src/components/programacion/IniciarActividadModal.test.jsx` (7 pruebas) | No deja iniciar sin elegir; deshabilita los no disponibles con su motivo; trae el sugerido marcado | Como se espera | ✅ Pasa |
 
 ## 3. Integración con MySQL real (5 casos)
 
@@ -73,7 +80,7 @@ Datos: contenedor `mysql-test` desechable (puerto 3308). Pasos: `docker compose 
 | CP-INT-04 | Nombre de más de 120 caracteres | Integración | Negativo | 400, no 500 | — | ⏸ Ídem |
 | CP-INT-05 | Datos inválidos no dejan registros a medias | Integración | Negativo | No inserta nada | — | ⏸ Ídem |
 
-## 4. End-to-end — Playwright (2 casos)
+## 4. End-to-end — Playwright (3 casos)
 
 Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=5174 E2E_API_URL=http://localhost:3001/api pnpm test`.
 
@@ -81,6 +88,7 @@ Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=51
 |---|---|---|---|---|---|---|---|
 | CP-E2E-01 | Login exitoso | E2E | Positivo | Abrir `/login`, escribir correo y contraseña, clic en "Iniciar sesión" | Llega a `/dashboard` y saluda al usuario | Dashboard con el saludo (859 ms) | ✅ Pasa |
 | CP-E2E-02 | Crear un cliente y verlo en la lista | E2E | Positivo | Login → aceptar la política de datos si aparece → Clientes → "Nuevo cliente" → nombre único → "Crear cliente" → buscarlo | El cliente aparece en la lista | Aparece (BD nueva y BD con política aceptada) | ✅ Pasa (tras corregir DEF-05 y DEF-06) |
+| CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte sin equipo → la fila dice "La elige el operario" → Iniciar → "¿Qué herramienta vas a usar?" → elegir la tronzadora → "Iniciar actividad" | Queda "En proceso" con la tronzadora | Pendiente de la corrida del CI | ⏳ En CI |
 
 ## 5. Manual (1 caso)
 

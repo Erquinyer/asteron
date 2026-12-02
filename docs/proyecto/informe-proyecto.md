@@ -864,7 +864,7 @@ flowchart LR
 | CU-08 | Cambiar el estado de una fase | Coordinadores, responsable de la fase | Lista o Kanban: pendiente → en curso → completada | Una fase de planta sin actividades no pasa a "en curso"; el historial queda registrado |
 | CU-09 | Programar actividad | Coordinadores | Asigna operario, máquina, fase y fecha | Ver el detalle abajo |
 | CU-10 | Importar programación | Coordinadores | Carga actividades desde Excel o CSV | Las mismas reglas de CU-09, fila por fila |
-| CU-11 | Iniciar y completar actividad | Operario, Coordinadores | Un clic para iniciar y otro para completar | El servidor toma la hora y calcula el tiempo real; el avance de la fase se recalcula solo |
+| CU-11 | Iniciar y completar actividad | Operario (solo las suyas), Coordinadores | Al **iniciar**, el operario responde "¿Qué herramienta vas a usar?" y elige el equipo; luego completa | El equipo debe ser de la categoría de la fase, usable y libre (se bloquea en una transacción); el servidor toma la hora y calcula el tiempo real; el avance de la fase se recalcula solo. Ver [`../cambios/equipo-al-iniciar.md`](../cambios/equipo-al-iniciar.md) |
 | CU-12 | Corregir tiempos | Coordinadores con permiso de edición | Ajusta la hora de inicio o fin de una actividad completada | Motivo obligatorio, sin solapar otras actividades del operario; queda registrado en `correcciones_tiempo` |
 | CU-13 | Registrar mantenimiento | Jefe de Almacén, Coord. Planta | Programar o registrar un mantenimiento | Uno programado no puede tener fecha pasada; el correctivo detiene la máquina cuando se realiza |
 | CU-14 | Subir evidencia fotográfica | Operario de la actividad, responsable de la fase, Coordinadores | Foto ligada a proyecto, fase o actividad | Solo JPG, PNG o WEBP de hasta 5 MB, validados por su contenido y no por la extensión |
@@ -889,7 +889,7 @@ flowchart LR
 | 1 | Pulsa "Programar actividad" | Abre el formulario con la fecha de hoy |
 | 2 | Elige la fecha | Consulta la disponibilidad y quita de la lista a los operarios y máquinas ocupados ese día |
 | 3 | Busca y elige el proyecto | Carga solo las fases que se programan por turno, indicando a qué producto pertenece cada una |
-| 4 | Elige la fase, el operario y, si aplica, el equipo | Si la fase exige maquinaria, solo muestra los equipos de esa categoría |
+| 4 | Elige la fase y el operario; **opcionalmente sugiere un equipo** | Si la fase usa maquinaria, solo ofrece equipos de esa categoría. Si no se elige ninguno, el operario lo elige al iniciar (CU-11) |
 | 5 | Pulsa "Programar actividad" | Vuelve a validar todo en el servidor, guarda y muestra "Actividad programada" |
 
 **Flujos alternativos y excepciones** (mensajes reales del servidor)
@@ -900,7 +900,8 @@ flowchart LR
 | Proyecto sin fase elegida | 400 "Selecciona la fase específica del proyecto" |
 | Fase de control manual (Diseño, Compra, Pintura) | 400 "Esa fase no se programa desde Programación de planta" |
 | Fase ya completada | 409 "Esa fase ya está completada; no admite nuevas actividades" |
-| Falta el equipo en una fase que lo exige | 400 "Esta fase requiere seleccionar un equipo" |
+| Equipo sugerido de otra categoría | 400 "Ese equipo no es de la categoría que exige la fase" |
+| Equipo sugerido en mantenimiento, guardado o inactivo | 409 "Ese equipo no se puede usar: está en mantenimiento" |
 | Operario ocupado ese día | 409 "El operario ya tiene una actividad asignada ese día" |
 | Máquina reservada ese día | 409 "La máquina ya está reservada ese día en otra actividad" |
 | Error inesperado | 500 con un mensaje genérico y un código de referencia; nunca muestra SQL |

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import pool from '../src/config/db.js'
 import {
-  corregirTiempos, getByFase, getCorrecciones, getOcupados, recomputeFase,
+  corregirTiempos, getByFase, getCorrecciones, getEquipos, getOcupados, recomputeFase,
   remove, updateAvance, updateEstado,
 } from '../src/controllers/programacion.controller.js'
 import { crearRes } from './helpers/express.js'
@@ -107,6 +107,13 @@ describe('programacion.getOcupados', () => {
 
 describe('programacion.updateEstado', () => {
   const req = (estado, extra = {}) => ({ params: { id: '50' }, body: { estado, ...extra }, user: usuario })
+  const EQUIPO_USABLE = ['FROM maquinaria WHERE id_maquina', [[{ categoria: 'maquinaria_pesada', estado: 'activa' }]]]
+  let conn
+  beforeEach(() => {
+    // Al iniciar se usa una transacción: la conexión responde con las mismas reglas que el pool
+    conn = { query: (...a) => pool.query(...a), beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() }
+    pool.getConnection.mockResolvedValue(conn)
+  })
 
   it('400 si el estado no existe', async () => {
     const res = crearRes()
@@ -128,7 +135,7 @@ describe('programacion.updateEstado', () => {
 
   it('409 al iniciar si el operario ya tiene otra actividad en curso', async () => {
     pool.query.mockImplementation(responder([
-      ['SELECT id_fase_proyecto, id_operario', [[{ id_fase_proyecto: 70, id_operario: 5, id_maquina: 9, hora_inicio: null }]]],
+      ['pp.id_maquina, pp.hora_inicio', [[{ id_fase_proyecto: 70, id_operario: 5, id_maquina: 9, hora_inicio: null }]]],
       ['WHERE id_operario=? AND estado=\'en_proceso\'', [[{ 1: 1 }]]],
     ]))
     const res = crearRes()
@@ -142,21 +149,25 @@ describe('programacion.updateEstado', () => {
 
   it('409 al iniciar si la máquina está en uso en otra actividad', async () => {
     pool.query.mockImplementation(responder([
-      ['SELECT id_fase_proyecto, id_operario', [[{ id_fase_proyecto: 70, id_operario: 5, id_maquina: 9, hora_inicio: null }]]],
-      ['WHERE id_maquina=? AND estado=\'en_proceso\'', [[{ 1: 1 }]]],
+      ['pp.id_maquina, pp.hora_inicio', [[{ id_fase_proyecto: 70, id_operario: 5, id_maquina: 9, hora_inicio: null, categoria_equipo: 'maquinaria_pesada' }]]],
+      EQUIPO_USABLE,
+      ['WHERE id_maquina=? AND id_programacion!=?', [[{ 1: 1 }]]],
     ]))
     const res = crearRes()
 
     await updateEstado(req('en_proceso'), res)
 
     expect(res.status).toHaveBeenCalledWith(409)
-    expect(res.json.mock.calls[0][0].message).toMatch(/máquina/)
+    expect(res.json.mock.calls[0][0].message).toMatch(/equipo ya está en uso o reservado/)
+    expect(conn.rollback).toHaveBeenCalled()
+    expect(llamadas('UPDATE programacion_planta')).toHaveLength(0)
   })
 
   it('al iniciar, el servidor fija la hora de inicio (no el cliente)', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-20T08:00:00') })
     pool.query.mockImplementation(responder([
-      ['SELECT id_fase_proyecto, id_operario', [[{ id_fase_proyecto: null, id_operario: 5, id_maquina: 9, hora_inicio: null }]]],
+      ['pp.id_maquina, pp.hora_inicio', [[{ id_fase_proyecto: null, id_operario: 5, id_maquina: 9, hora_inicio: null }]]],
+      EQUIPO_USABLE,
     ]))
     const res = crearRes()
 
@@ -165,13 +176,15 @@ describe('programacion.updateEstado', () => {
     const [, valores] = llamadas('UPDATE programacion_planta')[0]
     expect(valores[0]).toBe('en_proceso')
     expect(valores[1]).toEqual(new Date('2026-11-20T08:00:00'))
-    expect(res.json).toHaveBeenCalledWith({ message: 'Estado actualizado' })
+    expect(res.json).toHaveBeenCalledWith({ message: 'Estado actualizado', id_maquina: 9 })
+    expect(conn.commit).toHaveBeenCalled()
+    expect(conn.release).toHaveBeenCalled()
   })
 
   it('al completar calcula el tiempo real con las horas registradas e ignora el enviado', async () => {
     vi.useFakeTimers({ now: new Date('2026-11-20T10:30:00') })
     pool.query.mockImplementation(responder([
-      ['SELECT id_fase_proyecto, id_operario', [[{ id_fase_proyecto: null, id_operario: 5, id_maquina: 9, hora_inicio: new Date('2026-11-20T08:00:00') }]]],
+      ['pp.id_maquina, pp.hora_inicio', [[{ id_fase_proyecto: null, id_operario: 5, id_maquina: 9, hora_inicio: new Date('2026-11-20T08:00:00') }]]],
     ]))
 
     await updateEstado(req('completado', { tiempo_real: 5 }), crearRes())
@@ -185,7 +198,7 @@ describe('programacion.updateEstado', () => {
 
   it('al completar una actividad que nunca se inició usa el tiempo real enviado', async () => {
     pool.query.mockImplementation(responder([
-      ['SELECT id_fase_proyecto, id_operario', [[{ id_fase_proyecto: null, id_operario: 5, id_maquina: null, hora_inicio: null }]]],
+      ['pp.id_maquina, pp.hora_inicio', [[{ id_fase_proyecto: null, id_operario: 5, id_maquina: null, hora_inicio: null }]]],
     ]))
 
     await updateEstado(req('completado', { tiempo_real: '45' }), crearRes())
@@ -195,12 +208,91 @@ describe('programacion.updateEstado', () => {
 
   it('recalcula la fase vinculada después de cambiar el estado', async () => {
     pool.query.mockImplementation(responder([
-      ['SELECT id_fase_proyecto, id_operario', [[{ id_fase_proyecto: 70, id_operario: 5, id_maquina: null, hora_inicio: null }]]],
+      ['pp.id_maquina, pp.hora_inicio', [[{ id_fase_proyecto: 70, id_operario: 5, id_maquina: null, hora_inicio: null }]]],
     ]))
 
     await updateEstado(req('cancelado'), crearRes())
 
     expect(llamadas('WHERE id_fase_proyecto = ? AND estado != \'cancelado\'')).toHaveLength(1)
+  })
+
+  describe('equipo elegido por el operario al iniciar', () => {
+    const corte = { fecha: new Date('2026-11-20T00:00:00'), id_fase_proyecto: 70, id_operario: 5, hora_inicio: null, categoria_equipo: 'maquinaria_pesada' }
+
+    it('400 si la fase exige equipo y la actividad no tiene ni se elige uno', async () => {
+      pool.query.mockImplementation(responder([['pp.id_maquina, pp.hora_inicio', [[{ ...corte, id_maquina: null }]]]]))
+      const res = crearRes()
+
+      await updateEstado(req('en_proceso'), res)
+
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(res.json.mock.calls[0][0].message).toMatch(/Elige la máquina o herramienta/)
+      expect(llamadas('UPDATE programacion_planta')).toHaveLength(0)
+    })
+
+    it('guarda el equipo elegido y lo bloquea (FOR UPDATE) mientras valida', async () => {
+      pool.query.mockImplementation(responder([['pp.id_maquina, pp.hora_inicio', [[{ ...corte, id_maquina: null }]]], EQUIPO_USABLE]))
+      const res = crearRes()
+
+      await updateEstado(req('en_proceso', { id_maquina: 12 }), res)
+
+      expect(llamadas('FROM maquinaria WHERE id_maquina')[0][0]).toContain('FOR UPDATE')
+      const [sql, valores] = llamadas('UPDATE programacion_planta')[0]
+      expect(sql).toContain('id_maquina=?')
+      expect(valores[4]).toBe(12)
+      expect(res.json).toHaveBeenCalledWith({ message: 'Estado actualizado', id_maquina: 12 })
+    })
+
+    it('el operario puede cambiar el equipo que sugirió la coordinación', async () => {
+      pool.query.mockImplementation(responder([['pp.id_maquina, pp.hora_inicio', [[{ ...corte, id_maquina: 9 }]]], EQUIPO_USABLE]))
+
+      await updateEstado(req('en_proceso', { id_maquina: 12 }), crearRes())
+
+      expect(llamadas('UPDATE programacion_planta')[0][1][4]).toBe(12)
+    })
+
+    it('sin elegir, se inicia con el equipo que sugirió la coordinación', async () => {
+      pool.query.mockImplementation(responder([['pp.id_maquina, pp.hora_inicio', [[{ ...corte, id_maquina: 9 }]]], EQUIPO_USABLE]))
+
+      await updateEstado(req('en_proceso'), crearRes())
+
+      expect(llamadas('UPDATE programacion_planta')[0][1][4]).toBe(9)
+    })
+
+    it('400 si el equipo no es de la categoría que exige la fase', async () => {
+      pool.query.mockImplementation(responder([
+        ['pp.id_maquina, pp.hora_inicio', [[{ ...corte, id_maquina: null }]]],
+        ['FROM maquinaria WHERE id_maquina', [[{ categoria: 'equipo_mig', estado: 'activa' }]]],
+      ]))
+      const res = crearRes()
+
+      await updateEstado(req('en_proceso', { id_maquina: 30 }), res)
+
+      expect(res.status).toHaveBeenCalledWith(400)
+      expect(res.json.mock.calls[0][0].message).toMatch(/categoría/)
+    })
+
+    it('409 si el equipo está en mantenimiento', async () => {
+      pool.query.mockImplementation(responder([
+        ['pp.id_maquina, pp.hora_inicio', [[{ ...corte, id_maquina: null }]]],
+        ['FROM maquinaria WHERE id_maquina', [[{ categoria: 'maquinaria_pesada', estado: 'en_mantenimiento' }]]],
+      ]))
+      const res = crearRes()
+
+      await updateEstado(req('en_proceso', { id_maquina: 12 }), res)
+
+      expect(res.status).toHaveBeenCalledWith(409)
+      expect(res.json.mock.calls[0][0].message).toMatch(/en mantenimiento/)
+    })
+
+    it('una fase sin equipo obligatorio se puede iniciar sin elegir ninguno', async () => {
+      pool.query.mockImplementation(responder([['pp.id_maquina, pp.hora_inicio', [[{ ...corte, categoria_equipo: null, id_maquina: null }]]]]))
+
+      await updateEstado(req('en_proceso'), crearRes())
+
+      expect(llamadas('FROM maquinaria WHERE id_maquina')).toHaveLength(0)
+      expect(llamadas('UPDATE programacion_planta')[0][1][4]).toBeNull()
+    })
   })
 })
 
@@ -369,5 +461,44 @@ describe('programacion — consultas de solo lectura', () => {
 
     expect(pool.query.mock.calls[0][1]).toEqual(['50'])
     expect(res.json).toHaveBeenCalledWith([{ id: 1, motivo: 'x' }])
+  })
+})
+
+describe('programacion.getEquipos', () => {
+  it('lista los equipos de la categoría de la fase con su disponibilidad y motivo', async () => {
+    // Arrange
+    pool.query.mockImplementation(responder([
+      ['pp.id_maquina, pp.hora_inicio', [[{ fecha: new Date('2026-11-20T00:00:00'), id_fase_proyecto: 70, id_maquina: 9, categoria_equipo: 'maquinaria_pesada' }]]],
+      ['FROM maquinaria m', [[
+        { id_maquina: 9, nombre: 'Tronzadora', estado: 'activa', ocupado_por: null },
+        { id_maquina: 10, nombre: 'Cizalla', estado: 'activa', ocupado_por: 'en_proceso' },
+        { id_maquina: 11, nombre: 'Dobladora', estado: 'activa', ocupado_por: 'programado' },
+        { id_maquina: 12, nombre: 'Prensa', estado: 'en_mantenimiento', ocupado_por: null },
+      ]]],
+    ]))
+    const res = crearRes()
+
+    // Act
+    await getEquipos({ params: { id: '50' } }, res)
+
+    // Assert
+    const cuerpo = res.json.mock.calls[0][0]
+    expect(cuerpo).toMatchObject({ requerido: true, categoria: 'maquinaria_pesada', sugerido: 9 })
+    expect(cuerpo.equipos.map(e => [e.id_maquina, e.disponible, e.motivo])).toEqual([
+      [9, true, null],
+      [10, false, 'En uso en otra actividad'],
+      [11, false, 'Reservado hoy para otra actividad'],
+      [12, false, 'Está en mantenimiento'],
+    ])
+    expect(llamadas('FROM maquinaria m')[0][1]).toEqual(['50', '2026-11-20', 'maquinaria_pesada'])
+  })
+
+  it('404 si la actividad no existe', async () => {
+    pool.query.mockImplementation(responder([]))
+    const res = crearRes()
+
+    await getEquipos({ params: { id: '999' } }, res)
+
+    expect(res.status).toHaveBeenCalledWith(404)
   })
 })

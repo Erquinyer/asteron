@@ -96,7 +96,7 @@ export const getAll = async (req, res) => {
              m.nombre  AS maquina,  m.codigo AS maquina_codigo,
              pr.nombre AS proyecto,
              cl.nombre AS cliente,
-             fe.nombre AS fase_nombre,
+             fe.nombre AS fase_nombre, fe.categoria_equipo,
              dp.producto AS item_producto
       FROM programacion_planta pp
       LEFT JOIN usuarios       u  ON pp.id_operario      = u.id_usuario
@@ -139,6 +139,37 @@ export const getByFase = async (req, res) => {
   }
 }
 
+// ── Equipo de una actividad ───────────────────────────────────────────────────
+// El equipo (máquina o herramienta) lo elige el OPERARIO al iniciar la actividad.
+// Al programar, la coordinación puede dejarlo vacío o sugerir uno, que el operario
+// confirma o cambia. La fase dice si hace falta equipo y de qué categoría
+// (fases_estandar.categoria_equipo); una actividad sin fase lo exige sin categoría.
+const ESTADOS_EQUIPO_USABLE = ['activa', 'sin_asignar']
+const ESTADO_EQUIPO_TEXTO = {
+  en_mantenimiento: 'en mantenimiento', inactiva: 'inactivo', guardada: 'guardado', dado_de_baja: 'dado de baja',
+}
+
+export const reglaEquipo = (fase) => ({
+  requerido: !fase || fase.categoria_equipo !== null,
+  categoria: fase?.categoria_equipo ?? null,
+})
+
+// Que el equipo exista, se pueda usar y sea de la categoría de la fase. Con
+// `bloquear` (dentro de una transacción) toma la fila con FOR UPDATE: si dos
+// operarios eligen el mismo equipo a la vez, el segundo espera y ve el primero.
+export const verificarEquipo = async (db, { id_maquina, categoria, bloquear = false }) => {
+  const [[equipo]] = await db.query(
+    `SELECT categoria, estado FROM maquinaria WHERE id_maquina = ?${bloquear ? ' FOR UPDATE' : ''}`, [id_maquina])
+  if (!equipo) return { status: 404, message: 'El equipo indicado no existe' }
+  if (!ESTADOS_EQUIPO_USABLE.includes(equipo.estado)) {
+    return { status: 409, message: `Ese equipo no se puede usar: está ${ESTADO_EQUIPO_TEXTO[equipo.estado] || equipo.estado}` }
+  }
+  if (categoria && equipo.categoria !== categoria) {
+    return { status: 400, message: 'Ese equipo no es de la categoría que exige la fase' }
+  }
+  return null
+}
+
 // Reglas de negocio de un turno (fecha, disponibilidad de operario/máquina ese
 // día, estado de la fase) SIN escribir en la BD — solo lectura. La usan
 // `crearTurnoInterno` antes de insertar y `previsualizarImportar` para el
@@ -154,9 +185,9 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
     return { ok: false, status: 400, message: 'Selecciona la fase específica del proyecto' }
   }
 
-  // La fase determina si esta actividad necesita equipo: si no se indica fase,
-  // se sigue exigiendo máquina como antes (turno "suelto", sin contexto de proyecto).
-  let maquinaRequerida = true
+  // El equipo es opcional al programar (lo elige el operario al iniciar); si la
+  // coordinación sugiere uno, debe ser de la categoría que exige la fase.
+  let categoria = null
   if (id_fase_proyecto) {
     const [[fase]] = await pool.query(`
       SELECT fp.estado, fe.requiere_turno, fe.categoria_equipo
@@ -171,10 +202,7 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
     if (fase.estado === 'completada') {
       return { ok: false, status: 409, message: 'Esa fase ya está completada; no admite nuevas actividades' }
     }
-    maquinaRequerida = fase.categoria_equipo !== null
-  }
-  if (maquinaRequerida && !id_maquina) {
-    return { ok: false, status: 400, message: 'Esta fase requiere seleccionar un equipo' }
+    categoria = fase.categoria_equipo
   }
 
   const [[operarioOcupado]] = await pool.query(
@@ -186,6 +214,8 @@ export const validarTurnoInterno = async ({ fecha, id_operario, id_maquina, id_p
   }
 
   if (id_maquina) {
+    const problema = await verificarEquipo(pool, { id_maquina, categoria })
+    if (problema) return { ok: false, ...problema }
     const [[maquinaOcupada]] = await pool.query(
       `SELECT 1 FROM programacion_planta
        WHERE id_maquina=? AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`,
@@ -415,8 +445,8 @@ export const update = async (req, res) => {
       return res.status(400).json({ message: 'No se puede programar una actividad en una fecha pasada' })
     }
 
-    // La fase determina si hace falta máquina — igual que al crear (ver validarTurnoInterno).
-    let maquinaRequerida = true
+    // Equipo opcional y de la categoría de la fase — igual que al crear (ver validarTurnoInterno).
+    let categoria = null
     if (id_fase_proyecto) {
       const [[fase]] = await pool.query(`
         SELECT fp.estado, fe.requiere_turno, fe.categoria_equipo
@@ -429,10 +459,7 @@ export const update = async (req, res) => {
       if (fase.estado === 'completada') {
         return res.status(409).json({ message: 'Esa fase ya está completada; no admite nuevas actividades' })
       }
-      maquinaRequerida = fase.categoria_equipo !== null
-    }
-    if (maquinaRequerida && !id_maquina) {
-      return res.status(400).json({ message: 'Esta fase requiere seleccionar un equipo' })
+      categoria = fase.categoria_equipo
     }
 
     const [[operarioOcupado]] = await pool.query(
@@ -445,6 +472,8 @@ export const update = async (req, res) => {
     }
 
     if (id_maquina) {
+      const problema = await verificarEquipo(pool, { id_maquina, categoria })
+      if (problema) return res.status(problema.status).json({ message: problema.message })
       const [[maquinaOcupada]] = await pool.query(
         `SELECT 1 FROM programacion_planta
          WHERE id_maquina=? AND id_programacion!=?
@@ -490,32 +519,58 @@ const ESTADOS_TURNO = ['programado', 'en_proceso', 'completado', 'cancelado']
 
 const minutosEntre = (inicio, fin) => Math.round((fin.getTime() - inicio.getTime()) / 60000)
 
+// Actividad con la regla de equipo de su fase (la usan updateEstado y getEquipos)
+const actividadConFase = (db, id, bloquear = false) => db.query(
+  `SELECT pp.fecha, pp.estado, pp.id_fase_proyecto, pp.id_operario, pp.id_maquina, pp.hora_inicio,
+          fe.categoria_equipo
+   FROM programacion_planta pp
+   LEFT JOIN fases_proyecto fp ON fp.id_fase_proyecto = pp.id_fase_proyecto
+   LEFT JOIN fases_estandar fe ON fe.id_fase_estandar = fp.id_fase_estandar
+   WHERE pp.id_programacion = ?${bloquear ? ' FOR UPDATE' : ''}`, [id])
+
+// Equipo ocupado: en uso en otra actividad ahora mismo o reservado ese día en otra
+const EQUIPO_OCUPADO = `SELECT 1 FROM programacion_planta
+   WHERE id_maquina=? AND id_programacion!=?
+     AND (estado='en_proceso' OR (fecha=? AND estado IN ('programado','en_proceso'))) LIMIT 1`
+
 export const updateEstado = async (req, res) => {
-  const { estado, tiempo_real } = req.body
+  const { estado, tiempo_real, id_maquina } = req.body
   const { id } = req.params
   if (!ESTADOS_TURNO.includes(estado)) {
     return res.status(400).json({ message: 'Estado no válido' })
   }
+  // Al iniciar se usa una transacción: el equipo elegido se bloquea (FOR UPDATE)
+  // hasta guardar, así dos personas no pueden tomar el mismo equipo a la vez.
+  const conn = estado === 'en_proceso' ? await pool.getConnection() : null
+  const db = conn || pool
   try {
-    const [[prog]] = await pool.query(
-      'SELECT id_fase_proyecto, id_operario, id_maquina, hora_inicio FROM programacion_planta WHERE id_programacion=?', [id])
-    if (!prog) return res.status(404).json({ message: 'Registro no encontrado' })
+    if (conn) await conn.beginTransaction()
+    const [[prog]] = await actividadConFase(db, id, Boolean(conn))
+    if (!prog) {
+      if (conn) await conn.rollback()
+      return res.status(404).json({ message: 'Registro no encontrado' })
+    }
 
+    // Equipo con el que queda la actividad: el que elige el operario al iniciar
+    // (id_maquina en el cuerpo) o, si no envía ninguno, el que sugirió la coordinación.
+    let equipo = prog.id_maquina
     if (estado === 'en_proceso') {
-      const [[operarioOcupado]] = await pool.query(
+      const [[operarioOcupado]] = await db.query(
         `SELECT 1 FROM programacion_planta
          WHERE id_operario=? AND estado='en_proceso' AND id_programacion!=? LIMIT 1`,
         [prog.id_operario, id])
-      if (operarioOcupado) {
-        return res.status(409).json({ message: 'El operario ya tiene otra actividad en curso' })
-      }
+      if (operarioOcupado) throw new ErrorApp(409, 'El operario ya tiene otra actividad en curso')
 
-      const [[maquinaOcupada]] = await pool.query(
-        `SELECT 1 FROM programacion_planta
-         WHERE id_maquina=? AND estado='en_proceso' AND id_programacion!=? LIMIT 1`,
-        [prog.id_maquina, id])
-      if (maquinaOcupada) {
-        return res.status(409).json({ message: 'La máquina ya está en uso en otra actividad' })
+      if (id_maquina !== undefined) equipo = id_maquina ? Number(id_maquina) : null
+      const regla = reglaEquipo(prog.id_fase_proyecto ? prog : null)
+      if (regla.requerido && !equipo) {
+        throw new ErrorApp(400, 'Elige la máquina o herramienta que vas a usar para iniciar la actividad')
+      }
+      if (equipo) {
+        const problema = await verificarEquipo(db, { id_maquina: equipo, categoria: regla.categoria, bloquear: true })
+        if (problema) throw new ErrorApp(problema.status, problema.message)
+        const [[ocupado]] = await db.query(EQUIPO_OCUPADO, [equipo, id, fechaColumnaISO(prog.fecha)])
+        if (ocupado) throw new ErrorApp(409, 'Ese equipo ya está en uso o reservado hoy para otra actividad')
       }
     }
 
@@ -536,19 +591,53 @@ export const updateEstado = async (req, res) => {
     }[estado]
 
     const porcentaje_avance = estado === 'completado' ? 100 : undefined
-    await pool.query(
+    await db.query(
       porcentaje_avance !== undefined
         ? `UPDATE programacion_planta SET estado=?, hora_inicio=?, hora_fin=?, tiempo_real=?, porcentaje_avance=? WHERE id_programacion=?`
-        : `UPDATE programacion_planta SET estado=?, hora_inicio=?, hora_fin=?, tiempo_real=? WHERE id_programacion=?`,
+        : `UPDATE programacion_planta SET estado=?, hora_inicio=?, hora_fin=?, tiempo_real=?, id_maquina=? WHERE id_programacion=?`,
       porcentaje_avance !== undefined
         ? [estado, horas.hora_inicio, horas.hora_fin, horas.tiempo_real, porcentaje_avance, id]
-        : [estado, horas.hora_inicio, horas.hora_fin, horas.tiempo_real, id])
+        : [estado, horas.hora_inicio, horas.hora_fin, horas.tiempo_real, equipo, id])
+    if (conn) await conn.commit()
 
     if (prog.id_fase_proyecto) await recomputeFase(prog.id_fase_proyecto)
 
-    res.json({ message: 'Estado actualizado' })
+    res.json({ message: 'Estado actualizado', id_maquina: equipo })
   } catch (err) {
+    if (conn) { try { await conn.rollback() } catch { /* la conexión ya falló; se responde el error original */ } }
     responderError(res, err, 'programacion.updateEstado', 'Error al actualizar estado')
+  } finally {
+    conn?.release()
+  }
+}
+
+// GET /:id/equipos — equipos que el operario puede elegir al iniciar: los de la
+// categoría de la fase, con su disponibilidad y el motivo si no se pueden usar.
+export const getEquipos = async (req, res) => {
+  try {
+    const [[prog]] = await actividadConFase(pool, req.params.id)
+    if (!prog) return res.status(404).json({ message: 'Registro no encontrado' })
+    const regla = reglaEquipo(prog.id_fase_proyecto ? prog : null)
+    const [maquinas] = await pool.query(
+      `SELECT m.id_maquina, m.codigo, m.nombre, m.categoria, m.estado, m.ubicacion,
+              (SELECT pp.estado FROM programacion_planta pp
+               WHERE pp.id_maquina = m.id_maquina AND pp.id_programacion != ?
+                 AND (pp.estado = 'en_proceso' OR (pp.fecha = ? AND pp.estado = 'programado'))
+               ORDER BY FIELD(pp.estado, 'en_proceso', 'programado') LIMIT 1) AS ocupado_por
+       FROM maquinaria m
+       WHERE m.estado <> 'dado_de_baja'${regla.categoria ? ' AND m.categoria = ?' : ''}
+       ORDER BY m.nombre`,
+      [req.params.id, fechaColumnaISO(prog.fecha), ...(regla.categoria ? [regla.categoria] : [])])
+    const equipos = maquinas.map(({ ocupado_por, ...m }) => {
+      const motivo = !ESTADOS_EQUIPO_USABLE.includes(m.estado) ? `Está ${ESTADO_EQUIPO_TEXTO[m.estado] || m.estado}`
+        : ocupado_por === 'en_proceso' ? 'En uso en otra actividad'
+        : ocupado_por === 'programado' ? 'Reservado hoy para otra actividad'
+        : null
+      return { ...m, disponible: !motivo, motivo }
+    })
+    res.json({ requerido: regla.requerido, categoria: regla.categoria, sugerido: prog.id_maquina, equipos })
+  } catch (err) {
+    responderError(res, err, 'programacion.getEquipos', 'Error al consultar los equipos')
   }
 }
 
