@@ -50,7 +50,8 @@ test('sin señal se inicia y completa; al volver la señal se envía con la hora
   // Assert — en el servidor: completada y con las dos acciones registradas
   const registros = await (await api.get(`programacion/${turno.id_programacion}/sincronizaciones`)).json();
   expect(registros.map((r) => r.accion)).toEqual(['iniciar', 'completar']);
-  expect(registros.every((r) => r.ajustada === false)).toBe(true);
+  // Sin motivo: ninguna hora se ajustó (si falla, el motivo dice qué regla saltó)
+  expect(registros.map((r) => r.motivo)).toEqual([null, null]);
   const turnos = await (await api.get(`programacion?proyecto=${proyecto.id_proyecto}`)).json();
   expect(turnos.find((t) => t.id_programacion === turno.id_programacion).estado).toBe('completado');
 });

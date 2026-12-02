@@ -74,7 +74,7 @@ Sin esos campos, todo funciona exactamente como hoy (la web y la app con señal 
 | No está en el futuro (tolerancia de **2 minutos** por relojes desfasados) | El celular tiene la hora adelantada | "Hora del celular en el futuro" |
 | No tiene más de **12 horas** | Se envió al día siguiente | "Más de 12 horas sin enviar" |
 | No es anterior al día programado de la actividad | Inicio del 1 dic en una actividad del 2 dic | "Anterior al día programado" |
-| Completar: después del inicio | Fin 07:00 con inicio 07:02 | "Fin anterior al inicio" |
+| Completar: después del inicio (con 1 s de tolerancia, porque MySQL guarda la hora redondeada al segundo) | Fin 07:00 con inicio 07:02 | "Fin anterior al inicio" |
 | No se cruza con otra actividad del mismo operario (la misma regla de `corregirTiempos`) | Inicio 07:02 cuando otra terminó a las 07:30 | "Se cruza con otra actividad" |
 
 **3. Auditoría: nueva tabla `sincronizaciones_actividad`.** Sigue el mismo patrón que `correcciones_tiempo`: una fila por cada acción que llegó con `id_accion`.
@@ -192,3 +192,5 @@ Si dos envíos de la misma acción llegan a la vez, el segundo choca con el `UNI
 **Pruebas:** frontend 113 (+15): `cola/cola.test.js` (almacén con `fake-indexeddb`, orden, sin señal, sesión vencida, conflicto que bloquea solo esa actividad, fotos), `HoyOperario.test.jsx` (sin señal va a la cola, petición que no llega, chip "Pendiente de enviar", conflicto en la tarjeta, bloqueo de una segunda actividad). E2E `e2e/tests/app-movil-sin-conexion.spec.js` con `context.setOffline`: iniciar y completar sin señal y, al volver, "2 acciones enviadas" con las dos acciones registradas en el servidor.
 
 **Hallazgo al revisarla en el navegador:** al iniciar sin señal la pantalla quedaba en blanco por un ciclo infinito de renders (el objeto de la cola era nuevo en cada render y se usaba como dependencia). Se memorizó (`useMemo`) antes de integrarla.
+
+**Hallazgo del CI:** la E2E falló una vez de cada varias corridas. Si se iniciaba y completaba en el mismo segundo, MySQL guardaba el inicio redondeado (07:02:03,6 → 07:02:04) y el fin (07:02:03,9) quedaba "antes" del inicio, así que la hora se ajustaba sin motivo real. Se tolera 1 segundo y, en ese caso, el fin toma la hora de inicio (tiempo real 0, nunca negativo). Prueba nueva en `backend/tests/sincronizacion.test.js`.
