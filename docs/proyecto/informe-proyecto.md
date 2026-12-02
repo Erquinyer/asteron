@@ -26,6 +26,7 @@ DAVID ESTEBAN ALEJO BARACALDO
 |---|---|---|
 | 1.0 | Marzo 2026 | Análisis y diseño inicial: FastAPI, PostgreSQL y 5 módulos. |
 | 2.0 | 1 dic 2026 | Actualizado al sistema construido: React + Node.js/Express + MySQL, 12 módulos, 25 tablas, roles reales de Macromet, requisitos RF/RNF con su estado, casos de uso y diagramas actuales. |
+| 2.4 | 2 dic 2026 | SC-05 (entrega 1): tabla `sincronizaciones_actividad` (26 tablas) para las acciones que la app guarda sin conexión; CU-11 acepta la hora del celular validada. |
 | 2.3 | 2 dic 2026 | CU-09: mensaje propio cuando el operario tiene una actividad en curso. |
 | 2.2 | 2 dic 2026 | SC-04: el operario ajusta el avance de sus actividades en curso (CU-11). |
 | 2.1 | 2 dic 2026 | SC-03: el operario solo ve sus propias actividades (nuevo CU-18, actores y diagrama de casos de uso actualizados). |
@@ -160,7 +161,7 @@ El patrón de arquitectura en capas y el modelo de datos propuestos en la versi�
 
 # BASE DE DATOS
 
-MySQL 8 con motor InnoDB y codificación utf8mb4. Son **25 tablas** y **37 llaves foráneas**. Cada llave declara qué pasa al borrar el registro padre:
+MySQL 8 con motor InnoDB y codificación utf8mb4. Son **26 tablas** y **40 llaves foráneas**. Cada llave declara qué pasa al borrar el registro padre:
 
 - **CASCADE:** se borra con su padre (por ejemplo, las fases con su proyecto).
 - **SET NULL:** conserva el registro, pero sin el vínculo (por ejemplo, una actividad cuyo operario se eliminó).
@@ -209,6 +210,9 @@ erDiagram
     usuarios ||--o{ notificaciones_atendidas : "id_usuario"
     programacion_planta ||--o{ correcciones_tiempo : "id_programacion"
     usuarios |o--o{ correcciones_tiempo : "corregido_por"
+    programacion_planta ||--o{ sincronizaciones_actividad : "id_programacion"
+    usuarios |o--o{ sincronizaciones_actividad : "id_usuario"
+    evidencias_fotograficas |o--o{ sincronizaciones_actividad : "id_evidencia"
     usuarios |o--o{ bitacora_auditoria : "id_autor"
     roles ||--o{ acciones_modulo : "id_rol"
     usuarios ||--o{ password_reset_tokens : "id_usuario"
@@ -306,6 +310,13 @@ erDiagram
         int id_correccion PK
         int id_programacion FK
         int corregido_por FK
+    }
+    sincronizaciones_actividad {
+        int id_sincronizacion PK
+        char id_accion UK
+        int id_programacion FK
+        int id_usuario FK
+        int id_evidencia FK
     }
     bitacora_auditoria {
         int id_bitacora PK
@@ -608,6 +619,24 @@ Cada corrección de horas de una actividad, con su motivo.
 | `motivo` | TEXT | No |  |  |
 | `corregido_por` | INT | Sí | FK → usuarios (SET NULL) |  |
 | `corregido_en` | DATETIME | Sí |  |  |
+
+#### `sincronizaciones_actividad`
+
+Acciones que la app móvil guardó sin conexión y envió después (SC-05): la hora del celular, la que quedó guardada y por qué se ajustó.
+
+| Campo | Tipo | Nulo | Llave | Descripción |
+|---|---|---|---|---|
+| `id_sincronizacion` | INT | No | PK |  |
+| `id_accion` | CHAR(36) | No | UNIQUE | UUID que la app le pone a cada acción: evita aplicarla dos veces |
+| `id_programacion` | INT | No | FK → programacion_planta (CASCADE) |  |
+| `accion` | ENUM | No |  | `iniciar`, `completar`, `avance` o `foto` |
+| `hora_dispositivo` | DATETIME | Sí |  | Hora en que el operario tocó el botón (reloj del celular) |
+| `hora_servidor` | DATETIME | No |  | Cuándo llegó al servidor |
+| `hora_aplicada` | DATETIME | No |  | Hora que quedó guardada |
+| `ajustada` | TINYINT(1) | No |  | 1 si la hora del celular no pasó la validación |
+| `motivo` | VARCHAR(120) | Sí |  | Por qué se ajustó |
+| `id_usuario` | INT | Sí | FK → usuarios (SET NULL) |  |
+| `id_evidencia` | INT | Sí | FK → evidencias_fotograficas (SET NULL) | La foto creada, para responder igual si la app la reenvía |
 
 #### `actividades`
 

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import multer from 'multer'
 import {
   getAll, getOcupados, getByFase, create, update, updateEstado, updateAvance, remove,
-  getPlantilla, importar, previsualizarImportar, corregirTiempos, getCorrecciones, getEquipos,
+  getPlantilla, importar, previsualizarImportar, corregirTiempos, getCorrecciones, getEquipos, getSincronizaciones,
 } from '../controllers/programacion.controller.js'
 import { requirePlantScheduler, requireEstadoTurno, requireAvanceTurno } from '../middlewares/requirePlantScheduler.js'
 import { requireModulo, requireAccion } from '../middlewares/requireModulo.js'
@@ -30,5 +30,7 @@ router.get('/:id/equipos',    lectura, getEquipos)
 router.patch('/:id/avance',   requireAvanceTurno, updateAvance)
 router.patch('/:id/tiempos',  editar, corregirTiempos)
 router.get('/:id/correcciones', lectura, getCorrecciones)
+// Acciones que la app guardó sin conexión (SC-05)
+router.get('/:id/sincronizaciones', lectura, getSincronizaciones)
 router.delete('/:id',         eliminar, remove)
 export default router
