@@ -34,6 +34,9 @@
   - El CI con umbral de cobertura que solo sube nos obligó a no retroceder: el backend pasó de 30,84 % a 66,49 %.
 - **Nixon:**
 - **David:**
+  - Las pruebas de seguridad del API (PR #6) encontraron un hueco real: crear, editar o desactivar usuarios no exigía el permiso del módulo (DEF-04). Lo corregimos antes de que llegara a producción.
+  - Con el reloj simulado (`vi.useFakeTimers`) apareció que "vencido" se calculaba con la fecha UTC y no la de Colombia, así que en la noche las notificaciones cambiaban de día antes de tiempo (DEF-08).
+  - En la semana 6 escribí primero las pruebas de pedidos contra MySQL real y las vi fallar (9 de 15) antes de tocar el controlador. Así cada corrección quedó amarrada a la prueba que la exige.
 
 ## 3. ¿Qué salió mal o se puede mejorar? (cambiar)
 
@@ -43,7 +46,8 @@
 | (Gabriel) La cobertura del frontend decía 97 % y era 3 % | `vite.config.js` solo medía los archivos que tocaba alguna prueba, no `src/**` | Durante semanas creímos que el frontend estaba bien probado. Al corregirlo, el umbral tuvo que **bajar** a la cifra real |
 | (Gabriel) Mezclé funcionalidades grandes con trabajo de pruebas en la misma semana | Los requisitos de permisos, tiempos y reportes estaban pendientes para T6 | Commits `feat` muy grandes el 6 nov, difíciles de revisar |
 | (Nixon) | | |
-| (David) | | |
+| (David) Hice las semanas 1 a 5 del bootcamp casi seguidas | Empecé atrasado y tuve que ponerme al día | Mis PRs #3 a #7 se revisaron todos juntos el 10 nov, no semana a semana |
+| (David) El PR #16 (semana 6) quedó abierto sin revisión | Lo abrí desde una rama `test/...` aparte y nadie alcanzó a revisarlo antes de los cambios grandes del 20 nov | Quedó en conflicto con `develop`; tuve que rehacer la semana 6 sobre el código nuevo en `david/develop` (PR #20) y cerrar el #16 |
 
 ## 4. Reflexión sobre el proceso de pruebas ⭐
 
@@ -53,7 +57,7 @@
 |---|---|---|---|
 | Gabriel | E2E · Front · API · BD | Crear cliente (E2E); permisos y sesión (Front); reglas de Programación `validarTurnoInterno` (API, 12 pruebas); clientes contra MySQL real (BD, 5 pruebas) | #12, #13, #15, #14 |
 | Nixon | Front | Contrato del API y dobles MSW con validaciones | Ramas `test/s4-front-nixon`, `test/s5-front-nixon` |
-| David | API · Front · E2E | Utilidades y controladores; componente Login; seguridad y contrato de errores del API; correo de recuperación y reloj simulado | #4, #5, #6, #7 |
+| David | API · Front · E2E · BD | Utilidades y controladores; componente Login; seguridad y contrato de errores del API; correo de recuperación y reloj simulado; pedidos contra MySQL real (16 pruebas) | #4, #5, #6, #7, #16 (rehecho en #20) |
 
 **4.2 Cobertura al inicio y al cierre del sprint**
 
@@ -71,6 +75,9 @@
 | DEF-04 (#36): crear, editar o desactivar usuarios no exigía el permiso del módulo | Pruebas de seguridad del API (David, PR #6) | ☒ Alta ☐ Media ☐ Baja | ☒ Sí ☐ No. `8e448e4` |
 | DEF-07 (#37): la cobertura del frontend era 97 % falso | Revisión del informe de cobertura (Gabriel) | ☐ Alta ☒ Media ☐ Baja | ☒ Sí ☐ No. `aded1ee` |
 | DEF-08 (#38): "vencido" se calculaba con la fecha UTC | Notificaciones con reloj simulado (David, PR #7) | ☐ Alta ☒ Media ☐ Baja | ☒ Sí ☐ No. `a1c8143` |
+| Un `PUT` de pedidos sin `id_cliente` le borraba el cliente al pedido (respondía 200) | Integración de pedidos con MySQL real (David) | ☒ Alta ☐ Media ☐ Baja | ☒ Sí ☐ No. `54d0cdb` (PR #20); la prueba falla sin la corrección |
+| Un `id_detalle` enviado como texto duplicaba el ítem del pedido | Integración de pedidos con MySQL real (David) | ☐ Alta ☒ Media ☐ Baja | ☒ Sí ☐ No. `54d0cdb` (PR #20) |
+| Un estado de ítem fuera del `ENUM` respondía 500 | Integración de pedidos con MySQL real (David) | ☐ Alta ☐ Media ☒ Baja | ☒ Sí ☐ No. `54d0cdb`: `WARN_DATA_TRUNCATED` se traduce a 400 en `errores.js` |
 
 **4.4 ¿Qué aprendimos sobre cómo probar?**
 
@@ -80,6 +87,9 @@
   - Un número de cobertura no vale nada si no sabemos qué está midiendo.
 - **Nixon:**
 - **David:**
+  - Un doble de la BD solo prueba lo que yo le digo. Contra MySQL real aparecieron las reglas que el mock no conoce: llaves foráneas, `ENUM`, longitudes de columna y el `ON DELETE RESTRICT` de actividades.
+  - Para que una prueba de fechas sea repetible hay que controlar el reloj: la fecha "de hoy" se pasa como parámetro o se simula, si no la prueba cambia de resultado según la hora a la que se corra.
+  - Una prueba vale cuando la he visto fallar: revertir la corrección (mutante) y comprobar que falla con el mensaje exacto.
 
 **4.5 ¿Qué fue difícil de probar y por qué?**
 
@@ -88,6 +98,9 @@
   - La E2E de crear cliente era intermitente porque varias corridas dejaban datos parecidos. Se corrigió buscando por un nombre único antes de verificar (`3617fb9`).
 - **Nixon:**
 - **David:**
+  - Probar el correo de recuperación sin enviar correos reales. Hubo que separar el envío en una interfaz (`notificador`) para poder reemplazarla en las pruebas.
+  - Las pruebas unitarias con `mockResolvedValueOnce` dependen del orden de las consultas: agregar una consulta al controlador rompe pruebas de otros casos.
+  - La BD de pruebas en Docker: la primera corrida fallaba con "Connection lost" porque MySQL todavía estaba iniciando. Se resolvió esperando a que el contenedor quedara *healthy* (`docker compose up -d --wait`).
 
 **4.6 ¿Las pruebas nos ahorraron trabajo o nos lo dieron?**
 
@@ -96,6 +109,8 @@
   - **Nos dieron:** las pruebas unitarias dependen del **orden** de las consultas simuladas, así que agregar una consulta a un controlador obliga a ajustar pruebas de otros casos.
 - **Nixon:**
 - **David:**
+  - **Nos ahorraron:** el `PUT` de pedidos sin `id_cliente` le borraba el cliente al pedido sin ningún aviso, y un `id_detalle` enviado como texto duplicaba el ítem. Son pérdidas de datos silenciosas que nadie habría notado probando a mano.
+  - **Nos dieron:** las pruebas de pedidos de la semana 6 hubo que rehacerlas cuando cambió el esquema (varios puntos de entrega por ítem) y el manejo de errores (RNF-06).
 
 ## 5. Acciones para el próximo sprint
 
@@ -114,4 +129,4 @@
 |---|---|---|
 | Gabriel Alejandro Leal | Product Owner | |
 | Nixon Hernán Alejo | Scrum Master | |
-| David Esteban Alejo | Desarrollador | |
+| David Esteban Alejo | Desarrollador | David Esteban Alejo |
