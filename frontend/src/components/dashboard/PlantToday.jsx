@@ -47,9 +47,11 @@ const PlantToday = ({ schedule }) => {
           <h2 className="text-[15px] font-semibold text-ink">Programación de hoy</h2>
           <p className="font-mono text-[10.5px] text-faint mt-0.5">
             {items.length} turno{items.length !== 1 ? 's' : ''} programado{items.length !== 1 ? 's' : ''}
-            {' · '}{items.filter(i => i.maquina).length > 0
-              ? `${new Set(items.map(i => i.maquina).filter(Boolean)).size} máquinas en uso`
-              : 'sin máquinas asignadas'}
+            {' · '}{(() => {
+              // Equipos distintos que usan las actividades de hoy (una actividad puede usar varios)
+              const enUso = new Set(items.flatMap(i => (i.equipos || []).map(e => e.id_maquina))).size
+              return enUso > 0 ? `${enUso} equipo${enUso !== 1 ? 's' : ''} en uso` : 'sin equipos en uso'
+            })()}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -134,7 +136,7 @@ const PlantToday = ({ schedule }) => {
                     )}
                     <p className="font-mono text-[10.5px] text-faint truncate">
                       {item.operario || 'Sin operario'}
-                      {' · '}{item.maquina || 'Sin máquina'}
+                      {' · '}{item.maquina || 'Sin herramienta'}
                       {item.proyecto ? ` · ${item.proyecto}` : ''}
                     </p>
                   </div>

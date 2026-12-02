@@ -254,7 +254,7 @@ function ActivityRow({ item, onClick, onIniciar, onCompletar, onEditar, onCancel
         <Wrench size={12} className="text-faint shrink-0" />
         <span className="text-[12px] text-muted truncate">
           {item.maquina
-            ? (item.maquina_codigo ? `${item.maquina} · ${item.maquina_codigo}` : item.maquina)
+            ? item.maquina
             : preguntaEquipo(item) && item.estado === 'programado' ? 'La elige el operario' : 'Sin equipo'}
         </span>
       </div>
@@ -665,10 +665,10 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
               </div>
               <div>
                 <p className="font-mono text-[9px] font-semibold uppercase
-                  tracking-[.08em] text-faint mb-1">Máquina / Equipo</p>
+                  tracking-[.08em] text-faint mb-1">Herramientas</p>
                 <p className="text-[13px] font-medium text-ink">
                   {item.maquina
-                    ? <>{item.maquina_codigo ? `[${item.maquina_codigo}] ` : ''}{item.maquina}</>
+                    ? item.maquina
                     : preguntaEquipo(item) && item.estado === 'programado' ? 'La elige el operario al iniciar' : 'Sin equipo'}
                 </p>
               </div>
@@ -1029,10 +1029,10 @@ export default function Programacion() {
     iniciarCon(item, undefined)
   }
 
-  const iniciarCon = async (item, id_maquina) => {
+  const iniciarCon = async (item, id_maquinas) => {
     try {
       await updateEstadoTurno(item.id_programacion,
-        id_maquina === undefined ? { estado: 'en_proceso' } : { estado: 'en_proceso', id_maquina })
+        id_maquinas === undefined ? { estado: 'en_proceso' } : { estado: 'en_proceso', id_maquinas })
       toast.success('Actividad iniciada')
       refresh()
       return true
