@@ -5,6 +5,18 @@ Proyecto SENA — Tecnología en Análisis y Desarrollo de Software.
 
 **Stack:** React 18 + Vite + Tailwind CSS · Node.js + Express · MySQL 8
 
+```mermaid
+flowchart LR
+    WEB["React (web)"] & MOVIL["App iOS/Android<br/>(Capacitor)"] -- HTTPS --> CADDY["Caddy"]
+    CADDY -- "/api/*" --> API["Express<br/>JWT · RBAC · controladores"]
+    CADDY -- resto --> NGINX["nginx<br/>build de React"]
+    API --> DB[("MySQL 8")]
+    API --> FOTOS[["uploads/evidencias"]]
+    API --> SMTP["Correo (Nodemailer)"]
+```
+
+Toda la documentación (análisis, gestión, requisitos, pruebas y orden de la sustentación) está en **[`docs/`](docs/README.md)**. Arquitectura en detalle: [`docs/arquitectura.md`](docs/arquitectura.md). Cierre de T6: [visión T6 → T7](docs/vision-cierre-t6.md) · [deuda técnica y reflexión de los backends](docs/deuda-tecnica.md) · [retrospectivas](docs/retrospectivas/README.md) · [pruebas](docs/pruebas/README.md).
+
 ---
 
 ## Requisitos previos
@@ -257,6 +269,9 @@ main                   ← rama de producción (código estable y revisado)
 ```
 
 **Regla:** nunca trabajes directamente en `main` ni en `develop`. Siempre trabaja en tu rama personal y luego sube los cambios según el flujo indicado abajo.
+
+> **Limpieza del 1 dic 2026:** se borraron las ramas ya integradas y las que llevaban meses sin PR. Nada se perdió: cada una quedó guardada en una etiqueta `archivo/<rama>` (por ejemplo `archivo/nixon/develop`). Para recuperar una: `git fetch --tags && git checkout -b <rama> archivo/<rama>`.
+> Si tu rama personal ya no existe, créala de nuevo desde `develop` actualizado: `git fetch origin && git checkout -b nixon/develop origin/develop && git push -u origin nixon/develop`.
 
 ---
 
@@ -648,19 +663,19 @@ git push origin nombre/develop   # subir cambios a tu rama
 # Resetear datos (solo si es necesario)
 cd backend && pnpm seed
 ```
-------------------------------------------------------------------------
-## 📌 Tipo de Cambio (Semana 2)
-- [x] Configuración de CI (`.github/workflows/tests.yml`) y umbral de cobertura (30%).
-- [x] Pruebas unitarias de lógica pura en Frontend (`validaciones.test.js`).
+## Pruebas
 
-## 🧪 Pruebas Unitarias e Informe de Cobertura
-- Se implementaron 3 pruebas unitarias bajo la estructura **AAA** para `validarEmail()` y `validarPassword()`.
-- **Cobertura obtenida:** 88.88% de líneas / 80% de ramas (supera el piso del 30%).
+Plan, matriz de casos, reporte y colección Postman en **[`docs/pruebas/`](docs/pruebas/README.md)**.
 
-## 🧬 Evidencia de Mutación Manual
-- **Mutante probado:** Cambié `password.length < 8` por `password.length <= 8` en `validarPassword()`.
-- **Test que lo detectó:** `debe rechazar contraseñas de menos de 8 caracteres`.
+| Nivel | Herramienta | Comando | Estado (20 nov 2026) |
+|---|---|---|---|
+| Unitario + API (backend) | Vitest + Supertest, BD simulada | `cd backend && pnpm test:coverage` | 343 ✅ · cobertura de líneas 78,7 % (Programación 70,3 %) |
+| Unitario + componente (frontend) | Vitest + Testing Library | `cd frontend && pnpm test:coverage` | 48 ✅ · cobertura de líneas 7,3 % |
+| Integración con MySQL real | Vitest + Docker (`mysql-test`) | `docker compose up -d mysql-test && cd backend && pnpm test:integration` | 5 casos |
+| API de caja negra | Postman / Newman | ver [`docs/pruebas/README.md`](docs/pruebas/README.md) | 29 peticiones · 59 validaciones ✅ |
+| End-to-end | Playwright | `cd e2e && pnpm test` | 2 ✅ |
 
-## 👥 Asignaciones
-- **Autor:** @nixonhalejo
-- **Revisores asignados:** @Erquinyer
+- **CI:** `.github/workflows/tests.yml` corre las pruebas de backend y frontend en cada PR a `develop` y `main` y falla si la cobertura baja del umbral (`backend/vitest.config.js`, `frontend/vite.config.js`). Los umbrales solo suben.
+- **Ambiente de pruebas separado:** `bash docs/pruebas/preparar-ambiente.sh` crea la BD `asteron_test` y se levanta un backend aparte en el puerto 3001. Las pruebas que escriben datos no tocan la BD de desarrollo.
+- **Rotación por capas** (Front, API, BD, E2E) y cobertura semanal: [`docs/matriz-rotacion.md`](docs/matriz-rotacion.md). Hallazgos por semana: [`docs/retos/`](docs/retos/).
+- **Historial:** la semana 2 (Nixon, @nixonhalejo) configuró el CI con el primer umbral de cobertura (30 %) y las primeras pruebas AAA de `validarEmail()` / `validarPassword()`, con una mutación (`<` → `<=`) que el test detectó.

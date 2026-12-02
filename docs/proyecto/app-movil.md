@@ -1,6 +1,6 @@
 # Asteron como app móvil (iOS y Android) — Prueba con Capacitor
 
-> **Estado:** prueba en la rama `dev-alejo`. Nada de esto está en `develop` ni en `main`, así que la app web principal no cambia.
+> **Estado:** integrado en `develop` y `main` (carpetas `frontend/ios/` y `frontend/android/`). Empezó como prueba en la rama `dev-alejo`; la app web funciona igual que antes.
 > **Responsable:** David Alejo
 
 ---
@@ -37,7 +37,7 @@ Ambas apps llaman a la API:  http://IP_DEL_MAC:3000/api
 | `frontend/ios/` | Proyecto nativo de iOS generado por Capacitor (se abre con Xcode). |
 | `frontend/android/` | Proyecto nativo de Android generado por Capacitor (se abre con Android Studio). |
 | `Data Base/setup_db.sh` | Script para montar la base de datos local desde cero en Mac (ver sección 8). |
-| `Documentos Importantes/APP_MOVIL.md` | Este documento. |
+| `docs/proyecto/app-movil.md` | Este documento (antes `Documentos Importantes/APP_MOVIL.md`). |
 
 ### 3.2 Archivos modificados
 
