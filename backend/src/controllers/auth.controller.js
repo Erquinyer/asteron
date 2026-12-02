@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
+import { firmarToken } from '../utils/token.js'
 import pool from '../config/db.js'
 import { POLITICA_DATOS_VERSION } from '../utils/politicaDatos.js'
 
@@ -67,12 +67,8 @@ export const login = async (req, res) => {
       acciones[modulo].push(accion)
     }
 
-    // 7. Generar token JWT
-    const token = jwt.sign(
-      { id: user.id_usuario, correo: user.correo, rol: user.rol },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '8h' }
-    )
+    // 7. Generar el token: JWT firmado y cifrado en hexadecimal (utils/token.js)
+    const token = firmarToken({ id: user.id_usuario, correo: user.correo, rol: user.rol })
 
     // 8. Responder con datos del usuario, módulos, acciones y token
     return res.json({

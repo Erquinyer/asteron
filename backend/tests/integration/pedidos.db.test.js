@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
+import { firmarToken } from '../../src/utils/token.js'
 
 // Semana 6 · David · capa BD — integración de PEDIDOS contra MySQL real.
 //
@@ -30,9 +30,8 @@ process.env.JWT_SECRET  = process.env.JWT_SECRET || 'secreto-de-pruebas'
 const { default: app }  = await import('../../src/app.js')
 const { default: pool } = await import('../../src/config/db.js')
 
-const token = () => jwt.sign(
-  { id: 1, correo: 'test@macromet.com.co', rol: 'Administrador Sistema' },
-  process.env.JWT_SECRET
+const token = () => firmarToken(
+  { id: 1, correo: 'test@macromet.com.co', rol: 'Administrador Sistema' }
 )
 
 const api = {

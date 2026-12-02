@@ -832,7 +832,7 @@ export const openapi = {
   ].map(name => ({ name })),
   components: {
     securitySchemes: {
-      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT', description: 'Token obtenido en POST /auth/login' },
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT cifrado (AES-256-GCM, hexadecimal)', description: 'Token obtenido en POST /auth/login: un JWT firmado y cifrado, enviado en hexadecimal. Se copia tal cual en Authorization: Bearer <token>.' },
     },
     schemas,
   },

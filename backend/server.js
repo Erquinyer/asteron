@@ -3,18 +3,17 @@ dotenv.config()
 
 import app from './src/app.js'
 import pool from './src/config/db.js'
+import { problemaSecreto } from './src/utils/token.js'
 
 const PORT = process.env.PORT || 3000
 
-// En producción no se arranca con un secreto JWT débil: con el de ejemplo
-// (publicado en el repositorio) cualquiera podría firmar tokens de administrador.
-const SECRETO_EJEMPLO = 'asteron_super_secret_2026'
-if (process.env.NODE_ENV === 'production') {
-  const secreto = process.env.JWT_SECRET || ''
-  if (secreto.length < 32 || secreto === SECRETO_EJEMPLO) {
-    console.error('❌ JWT_SECRET debe tener al menos 32 caracteres y no ser el de ejemplo. Genera uno con: openssl rand -hex 32')
-    process.exit(1)
-  }
+// No se arranca con un secreto JWT débil: debe ser de 64 bytes en hexadecimal y,
+// en producción, distinto del de ejemplo (publicado en el repositorio, con él
+// cualquiera podría fabricar tokens de administrador).
+const problema = problemaSecreto(process.env.JWT_SECRET)
+if (problema) {
+  console.error(`❌ ${problema}`)
+  process.exit(1)
 }
 
 // Verificar conexión a la base de datos antes de iniciar
