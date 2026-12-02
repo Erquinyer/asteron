@@ -5,6 +5,18 @@ Proyecto SENA — Tecnología en Análisis y Desarrollo de Software.
 
 **Stack:** React 18 + Vite + Tailwind CSS · Node.js + Express · MySQL 8
 
+```mermaid
+flowchart LR
+    WEB["React (web)"] & MOVIL["App iOS/Android<br/>(Capacitor)"] -- HTTPS --> CADDY["Caddy"]
+    CADDY -- "/api/*" --> API["Express<br/>JWT · RBAC · controladores"]
+    CADDY -- resto --> NGINX["nginx<br/>build de React"]
+    API --> DB[("MySQL 8")]
+    API --> FOTOS[["uploads/evidencias"]]
+    API --> SMTP["Correo (Nodemailer)"]
+```
+
+Toda la documentación (análisis, gestión, requisitos, pruebas y orden de la sustentación) está en **[`docs/`](docs/README.md)**. Arquitectura en detalle: [`docs/arquitectura.md`](docs/arquitectura.md). Cierre de T6: [visión T6 → T7](docs/vision-cierre-t6.md) · [deuda técnica y reflexión de los backends](docs/deuda-tecnica.md) · [retrospectivas](docs/retrospectivas/README.md) · [pruebas](docs/pruebas/README.md).
+
 ---
 
 ## Requisitos previos
@@ -257,6 +269,9 @@ main                   ← rama de producción (código estable y revisado)
 ```
 
 **Regla:** nunca trabajes directamente en `main` ni en `develop`. Siempre trabaja en tu rama personal y luego sube los cambios según el flujo indicado abajo.
+
+> **Limpieza del 1 dic 2026:** se borraron las ramas ya integradas y las que llevaban meses sin PR. Nada se perdió: cada una quedó guardada en una etiqueta `archivo/<rama>` (por ejemplo `archivo/nixon/develop`). Para recuperar una: `git fetch --tags && git checkout -b <rama> archivo/<rama>`.
+> Si tu rama personal ya no existe, créala de nuevo desde `develop` actualizado: `git fetch origin && git checkout -b nixon/develop origin/develop && git push -u origin nixon/develop`.
 
 ---
 
