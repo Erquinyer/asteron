@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { logout } from '../utils/auth'
+import { rutaLogin } from '../movil/plataforma'
 
 // Instancia central de axios.
 // Todas las peticiones del sistema pasan por aquí.
@@ -31,7 +32,7 @@ api.interceptors.response.use(
       const session = JSON.parse(localStorage.getItem('asteron_auth') || 'null')
       if (session?.token) {
         logout()
-        window.location.href = '/login'
+        window.location.href = rutaLogin(window.location.pathname)
       }
     }
     return Promise.reject(error)
