@@ -752,7 +752,8 @@ export const getCorrecciones = async (req, res) => {
   }
 }
 
-// PATCH /:id/avance — solo mientras el turno está en_proceso; 100% se reserva para "Completar"
+// PATCH /:id/avance — solo mientras el turno está en_proceso; 100% se reserva para "Completar".
+// Lo usan la coordinación y el operario asignado en las suyas (requireAvanceTurno, SC-04).
 export const updateAvance = async (req, res) => {
   const { id } = req.params
   const porcentaje_avance = Math.max(0, Math.min(99, Number(req.body.porcentaje_avance) || 0))
