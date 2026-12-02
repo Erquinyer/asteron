@@ -5,6 +5,7 @@ import pool from '../config/db.js'
 import { tieneAccion } from '../middlewares/requireModulo.js'
 import { DIR_EVIDENCIAS, tipoImagen, borrarArchivos } from '../utils/evidencias.js'
 import { responderError } from '../utils/errores.js'
+import { accionRegistrada, horaAplicable, leerSincronizacion, registrarSincronizacion } from '../utils/sincronizacion.js'
 
 const BASE_QUERY = `
   SELECT e.id_evidencia, e.id_proyecto, e.id_fase_proyecto, e.id_programacion,
@@ -68,6 +69,20 @@ export const create = async (req, res) => {
   }
 
   try {
+    // Foto tomada sin conexión (SC-05): siempre de una actividad. Si la app la
+    // reenvía (no recibió la respuesta), se devuelve la que ya se guardó.
+    const sinc = leerSincronizacion(req.body)
+    if (sinc && !id_programacion) {
+      return res.status(400).json({ message: 'Una foto tomada sin conexión debe indicar su actividad' })
+    }
+    if (sinc) {
+      const previa = await accionRegistrada(pool, sinc.idAccion)
+      if (previa?.id_evidencia) {
+        const [[evidencia]] = await pool.query(`${BASE_QUERY} WHERE e.id_evidencia = ?`, [previa.id_evidencia])
+        if (evidencia) return res.json({ ...evidencia, repetida: true })
+      }
+    }
+
     const [[proyecto]] = await pool.query('SELECT id_proyecto FROM proyectos WHERE id_proyecto = ?', [id_proyecto])
     if (!proyecto) return res.status(404).json({ message: 'Proyecto no encontrado' })
 
@@ -110,6 +125,12 @@ export const create = async (req, res) => {
     await mkdir(DIR_EVIDENCIAS, { recursive: true })
     await writeFile(path.join(DIR_EVIDENCIAS, archivo), req.file.buffer)
 
+    // Fecha de la foto: la del celular si pasa las reglas (no futura, máximo 12 h)
+    const llegada = new Date()
+    const aplicada = sinc
+      ? await horaAplicable(pool, { horaDispositivo: sinc.horaDispositivo, ahora: llegada, tipo: 'foto' })
+      : { hora: llegada }
+
     let insertId
     try {
       ;[{ insertId }] = await pool.query(
@@ -117,10 +138,27 @@ export const create = async (req, res) => {
            (id_proyecto, id_fase_proyecto, id_programacion, archivo, nombre_original, descripcion, id_autor, fecha)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [id_proyecto, id_fase_proyecto, id_programacion, archivo,
-          req.file.originalname?.slice(0, 255) || null, descripcion, req.user.id, new Date()])
+          req.file.originalname?.slice(0, 255) || null, descripcion, req.user.id, aplicada.hora])
     } catch (err) {
       await borrarArchivos([archivo]) // sin fila en la base, el archivo quedaría huérfano
       throw err
+    }
+
+    if (sinc) {
+      try {
+        await registrarSincronizacion(pool, {
+          idAccion: sinc.idAccion, idProgramacion: id_programacion, accion: 'foto', horaDispositivo: sinc.horaDispositivo,
+          ahora: llegada, aplicada, idUsuario: req.user.id, idEvidencia: insertId,
+        })
+      } catch (err) {
+        if (err.code !== 'ER_DUP_ENTRY') throw err
+        // Otro envío de la misma foto ganó: se borra esta copia y se responde la que quedó
+        await pool.query('DELETE FROM evidencias_fotograficas WHERE id_evidencia = ?', [insertId])
+        await borrarArchivos([archivo])
+        const previa = await accionRegistrada(pool, sinc.idAccion)
+        const [[evidencia]] = await pool.query(`${BASE_QUERY} WHERE e.id_evidencia = ?`, [previa?.id_evidencia])
+        return res.json({ ...evidencia, repetida: true })
+      }
     }
 
     const [[evidencia]] = await pool.query(`${BASE_QUERY} WHERE e.id_evidencia = ?`, [insertId])

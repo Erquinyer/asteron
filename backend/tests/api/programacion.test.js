@@ -405,3 +405,142 @@ describe('PATCH /api/programacion/:id/avance — el operario ajusta el avance de
     expect(pool.query.mock.calls.some(([sql]) => sql.includes('SELECT id_operario FROM programacion_planta'))).toBe(false)
   })
 })
+
+describe('SC-05 — acciones que la app guardó sin conexión', () => {
+  const tokenOperario = (id = 5) => firmarToken({ id, correo: 'soldador1@macromet.com.co', rol: 'Operario' })
+  const responder = (reglas) => async (sql) => (reglas.find(([f]) => sql.includes(f)) || [null, [[]]])[1]
+  const ID = '3f2c1a9e-8b7d-4c6e-9f10-1a2b3c4d5e6f'
+  const minutosAtras = (min) => new Date(Date.now() - min * 60000)
+  const llamadas = (fragmento) => pool.query.mock.calls.filter(([sql]) => sql.includes(fragmento))
+  const hoyLocal = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    const conn = { query: (...a) => pool.query(...a), beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn() }
+    pool.getConnection.mockResolvedValue(conn)
+  })
+
+  it('completar con la hora del celular: la usa, calcula el tiempo real y lo registra', async () => {
+    const inicio = minutosAtras(50), fin = minutosAtras(5)
+    pool.query.mockImplementation(responder([
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[]]],
+      ['SELECT id_operario, estado FROM programacion_planta', [[{ id_operario: 5, estado: 'en_proceso' }]]],
+      ['pp.id_operario, pp.hora_inicio', [[{ fecha: hoyLocal(), id_fase_proyecto: null, id_operario: 5, hora_inicio: inicio }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`)
+      .send({ estado: 'completado', id_accion: ID, hora_dispositivo: fin.toISOString() })
+
+    expect(res.status).toBe(200)
+    expect(res.body.sincronizacion).toMatchObject({ ajustada: false, motivo: null })
+    const [, valores] = llamadas('UPDATE programacion_planta SET estado')[0]
+    expect(valores.slice(0, 4)).toEqual(['completado', inicio, fin, 45])
+    const [, registro] = llamadas('INSERT INTO sincronizaciones_actividad')[0]
+    expect(registro.slice(0, 3)).toEqual([ID, 50, 'completar'])
+  })
+
+  it('iniciar con una hora del celular en el futuro: usa la de llegada y la marca', async () => {
+    pool.query.mockImplementation(responder([
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[]]],
+      ['SELECT id_operario, estado FROM programacion_planta', [[{ id_operario: 5, estado: 'programado' }]]],
+      // Control de calidad: fase sin categoría de equipo, se inicia sin herramientas
+      ['pp.id_operario, pp.hora_inicio', [[{ fecha: hoyLocal(), id_fase_proyecto: 70, categoria_equipo: null, id_operario: 5, hora_inicio: null }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`)
+      .send({ estado: 'en_proceso', id_accion: ID, hora_dispositivo: new Date(Date.now() + 10 * 60000).toISOString() })
+
+    expect(res.status).toBe(200)
+    expect(res.body.sincronizacion).toMatchObject({ ajustada: true, motivo: 'Hora del celular en el futuro' })
+    const [, registro] = llamadas('INSERT INTO sincronizaciones_actividad')[0]
+    expect(registro[6]).toBe(1) // ajustada
+  })
+
+  it('una acción reenviada no se aplica dos veces', async () => {
+    pool.query.mockImplementation(responder([
+      ['SELECT id_operario, estado FROM programacion_planta', [[{ id_operario: 5, estado: 'programado' }]]],
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[{ accion: 'iniciar', hora_aplicada: minutosAtras(30), ajustada: 0, motivo: null }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`)
+      .send({ estado: 'en_proceso', id_accion: ID, hora_dispositivo: minutosAtras(30).toISOString() })
+
+    expect(res.status).toBe(200)
+    expect(res.body.sincronizacion).toMatchObject({ repetida: true, ajustada: false })
+    expect(llamadas('UPDATE programacion_planta')).toHaveLength(0)
+    expect(pool.getConnection).not.toHaveBeenCalled()
+  })
+
+  it('400: sin conexión solo se inicia o completa (no se cancela)', async () => {
+    pool.query.mockImplementation(responder([['acciones_modulo', [[{ permitido: 1 }]]]]))
+
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenPlantScheduler()}`)
+      .send({ estado: 'cancelado', id_accion: ID })
+
+    expect(res.status).toBe(400)
+    expect(res.body.message).toBe('Sin conexión solo se puede iniciar o completar')
+    expect(llamadas('UPDATE programacion_planta')).toHaveLength(0)
+  })
+
+  it('400: hora_dispositivo sin id_accion', async () => {
+    pool.query.mockImplementation(responder([
+      ['SELECT id_operario, estado FROM programacion_planta', [[{ id_operario: 5, estado: 'programado' }]]],
+    ]))
+    const res = await request(app).patch('/api/programacion/50/estado')
+      .set('Authorization', `Bearer ${tokenOperario()}`)
+      .send({ estado: 'en_proceso', hora_dispositivo: minutosAtras(5).toISOString() })
+
+    expect(res.status).toBe(400)
+    expect(res.body.message).toMatch(/UUID/)
+  })
+
+  it('avance reenviado: no se vuelve a guardar', async () => {
+    pool.query.mockImplementation(responder([
+      ['SELECT id_operario FROM programacion_planta', [[{ id_operario: 5 }]]],
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[{ accion: 'avance' }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/avance')
+      .set('Authorization', `Bearer ${tokenOperario()}`).send({ porcentaje_avance: 40, id_accion: ID })
+
+    expect(res.status).toBe(200)
+    expect(res.body.sincronizacion).toEqual({ repetida: true })
+    expect(llamadas('UPDATE programacion_planta')).toHaveLength(0)
+  })
+
+  it('avance sin conexión: se guarda y queda registrado', async () => {
+    pool.query.mockImplementation(responder([
+      ['SELECT id_operario FROM programacion_planta', [[{ id_operario: 5 }]]],
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[]]],
+      ['SELECT estado, id_fase_proyecto FROM programacion_planta', [[{ estado: 'en_proceso', id_fase_proyecto: null }]]],
+    ]))
+
+    const res = await request(app).patch('/api/programacion/50/avance')
+      .set('Authorization', `Bearer ${tokenOperario()}`)
+      .send({ porcentaje_avance: 40, id_accion: ID, hora_dispositivo: minutosAtras(10).toISOString() })
+
+    expect(res.status).toBe(200)
+    expect(llamadas('UPDATE programacion_planta SET porcentaje_avance')[0][1]).toEqual([40, '50'])
+    expect(llamadas('INSERT INTO sincronizaciones_actividad')[0][1].slice(0, 3)).toEqual([ID, 50, 'avance'])
+  })
+
+  it('GET /:id/sincronizaciones: el operario solo ve las de sus actividades', async () => {
+    pool.query.mockImplementation(responder([
+      ['roles_permisos', [[{ permitido: 1 }]]],
+      ['FROM sincronizaciones_actividad s', [[{ id_sincronizacion: 1, accion: 'iniciar', ajustada: 1, motivo: 'Se cruza con otra actividad' }]]],
+    ]))
+
+    const res = await request(app).get('/api/programacion/50/sincronizaciones')
+      .set('Authorization', `Bearer ${tokenOperario()}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body[0]).toMatchObject({ accion: 'iniciar', ajustada: true })
+    const [sql, valores] = llamadas('FROM sincronizaciones_actividad s')[0]
+    expect(sql).toContain('pp.id_operario = ?')
+    expect(valores).toEqual([5, '50'])
+  })
+})

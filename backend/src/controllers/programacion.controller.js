@@ -4,6 +4,9 @@ import { esFechaPasada, hoyISO, fechaColumnaISO } from '../utils/dates.js'
 import { ErrorApp, responderError } from '../utils/errores.js'
 import { columnasEquipos } from '../utils/equiposActividad.js'
 import { veTodaLaPlanta } from '../middlewares/requirePlantScheduler.js'
+import {
+  accionRegistrada, horaAplicable, leerSincronizacion, registrarSincronizacion, resumenSincronizacion,
+} from '../utils/sincronizacion.js'
 import { tieneModulo } from '../middlewares/requireModulo.js'
 import {
   leerFilas, cargarContexto, resolverFila, valoresParaMostrar, COLUMNAS_PLANTILLA,
@@ -561,10 +564,21 @@ export const updateEstado = async (req, res) => {
   if (elegidos && elegidos.length > MAX_EQUIPOS) {
     return res.status(400).json({ message: `Se pueden elegir máximo ${MAX_EQUIPOS} equipos por actividad` })
   }
+  // Acción que la app guardó sin conexión (SC-05): trae su id y la hora del celular
+  let sinc
+  try { sinc = leerSincronizacion(req.body) } catch (err) { return responderError(res, err, 'programacion.updateEstado', 'Datos no válidos') }
+  if (sinc && !['en_proceso', 'completado'].includes(estado)) {
+    return res.status(400).json({ message: 'Sin conexión solo se puede iniciar o completar' })
+  }
+  if (sinc) {
+    const previa = await accionRegistrada(pool, sinc.idAccion)
+    if (previa) return res.json({ message: 'Estado actualizado', sincronizacion: resumenSincronizacion(previa, true) })
+  }
   // Iniciar y volver a "programado" cambian los equipos de la actividad: se hace en
   // una transacción y, al iniciar, los equipos elegidos se bloquean (FOR UPDATE)
-  // hasta guardar, así dos personas no pueden tomar el mismo equipo a la vez.
-  const conn = ['en_proceso', 'programado'].includes(estado) ? await pool.getConnection() : null
+  // hasta guardar, así dos personas no pueden tomar el mismo equipo a la vez. Una
+  // acción sin conexión también va en transacción, junto con su registro.
+  const conn = ['en_proceso', 'programado'].includes(estado) || sinc ? await pool.getConnection() : null
   const db = conn || pool
   try {
     if (conn) await conn.beginTransaction()
@@ -604,8 +618,14 @@ export const updateEstado = async (req, res) => {
     }
 
     // Las horas las fija el servidor al cambiar de estado. Se usa un Date de Node
-    // (no NOW() de MySQL) para no depender de la zona horaria del motor.
-    const ahora = new Date()
+    // (no NOW() de MySQL) para no depender de la zona horaria del motor. Si la
+    // acción se hizo sin conexión, se usa la hora del celular cuando pasa las reglas.
+    const llegada = new Date()
+    const aplicada = sinc && await horaAplicable(db, {
+      horaDispositivo: sinc.horaDispositivo, ahora: llegada,
+      tipo: estado === 'en_proceso' ? 'iniciar' : 'completar', prog: { ...prog, id_programacion: Number(id) },
+    })
+    const ahora = aplicada ? aplicada.hora : llegada
     const horas = {
       programado: { hora_inicio: null, hora_fin: null, tiempo_real: null },
       en_proceso: { hora_inicio: prog.hora_inicio || ahora, hora_fin: null, tiempo_real: null },
@@ -636,13 +656,28 @@ export const updateEstado = async (req, res) => {
       await db.query('INSERT INTO programacion_equipos (id_programacion, id_maquina) VALUES ?',
         [equipos.map(m => [Number(id), m])])
     }
+    if (sinc) {
+      await registrarSincronizacion(db, {
+        idAccion: sinc.idAccion, idProgramacion: Number(id), accion: estado === 'en_proceso' ? 'iniciar' : 'completar',
+        horaDispositivo: sinc.horaDispositivo, ahora: llegada, aplicada, idUsuario: req.user?.id,
+      })
+    }
     if (conn) await conn.commit()
 
     if (prog.id_fase_proyecto) await recomputeFase(prog.id_fase_proyecto)
 
-    res.json({ message: 'Estado actualizado', ...(equipos ? { id_maquinas: equipos } : {}) })
+    res.json({
+      message: 'Estado actualizado',
+      ...(equipos ? { id_maquinas: equipos } : {}),
+      ...(aplicada ? { sincronizacion: resumenSincronizacion(aplicada) } : {}),
+    })
   } catch (err) {
     if (conn) { try { await conn.rollback() } catch { /* la conexión ya falló; se responde el error original */ } }
+    // Dos envíos de la misma acción a la vez: el segundo choca con el UNIQUE de id_accion
+    if (sinc && err.code === 'ER_DUP_ENTRY') {
+      const previa = await accionRegistrada(pool, sinc.idAccion).catch(() => null)
+      if (previa) return res.json({ message: 'Estado actualizado', sincronizacion: resumenSincronizacion(previa, true) })
+    }
     responderError(res, err, 'programacion.updateEstado', 'Error al actualizar estado')
   } finally {
     conn?.release()
@@ -761,6 +796,27 @@ export const getCorrecciones = async (req, res) => {
   }
 }
 
+// GET /:id/sincronizaciones — acciones de la actividad que la app guardó sin
+// conexión (SC-05): hora del celular, hora aplicada y, si se ajustó, el motivo.
+// El operario solo ve las de sus actividades (SC-03).
+export const getSincronizaciones = async (req, res) => {
+  const soloPropias = !veTodaLaPlanta(req)
+  try {
+    const [rows] = await pool.query(
+      `SELECT s.id_sincronizacion, s.accion, s.hora_dispositivo, s.hora_servidor, s.hora_aplicada,
+              s.ajustada, s.motivo, s.id_evidencia, u.nombre AS usuario
+       FROM sincronizaciones_actividad s
+       LEFT JOIN usuarios u ON u.id_usuario = s.id_usuario
+       ${soloPropias ? 'JOIN programacion_planta pp ON pp.id_programacion = s.id_programacion AND pp.id_operario = ?' : ''}
+       WHERE s.id_programacion = ?
+       ORDER BY s.hora_aplicada, s.id_sincronizacion`,
+      soloPropias ? [req.user?.id ?? null, req.params.id] : [req.params.id])
+    res.json(rows.map(r => ({ ...r, ajustada: Boolean(r.ajustada) })))
+  } catch (err) {
+    responderError(res, err, 'programacion.getSincronizaciones', 'Error al obtener las acciones sin conexión')
+  }
+}
+
 // PATCH /:id/avance — solo mientras el turno está en_proceso; 100% se reserva para "Completar".
 // Lo usan la coordinación y el operario asignado en las suyas (requireAvanceTurno, SC-04).
 export const updateAvance = async (req, res) => {
@@ -768,6 +824,12 @@ export const updateAvance = async (req, res) => {
   const porcentaje_avance = Math.max(0, Math.min(99, Number(req.body.porcentaje_avance) || 0))
 
   try {
+    // Avance guardado sin conexión (SC-05): si la app lo reenvía, no se repite
+    const sinc = leerSincronizacion(req.body)
+    if (sinc && await accionRegistrada(pool, sinc.idAccion)) {
+      return res.json({ message: 'Avance actualizado', porcentaje_avance, sincronizacion: { repetida: true } })
+    }
+
     const [[prog]] = await pool.query(
       'SELECT estado, id_fase_proyecto FROM programacion_planta WHERE id_programacion=?', [id])
     if (!prog) return res.status(404).json({ message: 'Registro no encontrado' })
@@ -780,6 +842,15 @@ export const updateAvance = async (req, res) => {
       [porcentaje_avance, id])
 
     if (prog.id_fase_proyecto) await recomputeFase(prog.id_fase_proyecto)
+
+    if (sinc) {
+      // El avance no depende de la hora: se guarda la del celular solo como registro
+      const ahora = new Date()
+      await registrarSincronizacion(pool, {
+        idAccion: sinc.idAccion, idProgramacion: Number(id), accion: 'avance', horaDispositivo: sinc.horaDispositivo,
+        ahora, aplicada: { hora: ahora, ajustada: false, motivo: null }, idUsuario: req.user?.id,
+      }).catch(err => { if (err.code !== 'ER_DUP_ENTRY') throw err }) // reenvío simultáneo: ya quedó registrado
+    }
 
     res.json({ message: 'Avance actualizado', porcentaje_avance })
   } catch (err) {

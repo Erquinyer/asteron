@@ -26,6 +26,7 @@ const MIGRACIONES = [
   'migrate_recuperacion',
   'migrate_equipo_al_iniciar',
   'migrate_equipos_actividad',
+  'migrate_sin_conexion',
 ]
 
 const carpeta = fileURLToPath(new URL('.', import.meta.url))

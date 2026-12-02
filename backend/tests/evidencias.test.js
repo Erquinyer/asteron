@@ -255,6 +255,56 @@ describe('evidencias.create: quién puede adjuntar', () => {
   })
 })
 
+describe('evidencias.create: fotos tomadas sin conexión (SC-05)', () => {
+  const ID = '3f2c1a9e-8b7d-4c6e-9f10-1a2b3c4d5e6f'
+  const responder = (reglas) => async (sql) => (reglas.find(([f]) => sql.includes(f)) || [null, [[]]])[1]
+  const pedido = (body) => ({ user: OPERARIO, body: { id_proyecto: '7', id_programacion: '50', ...body },
+    file: { buffer: JPG, originalname: 'IMG_2.jpg' } })
+
+  it('guarda la foto con la hora del celular y registra la acción', async () => {
+    const tomada = new Date(Date.now() - 40 * 60000)
+    pool.query.mockImplementation(responder([
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[]]],
+      ['FROM proyectos WHERE id_proyecto', [[{ id_proyecto: 7 }]]],
+      ['FROM programacion_planta pp', [[{ id_operario: 10, id_fase_proyecto: 70, id_proyecto: 7 }]]],
+      ['FROM fases_proyecto WHERE', [[{ id_usuario_asignado: null }]]],
+      ['INSERT INTO evidencias_fotograficas', [{ insertId: 8 }]],
+      ['WHERE e.id_evidencia', [[{ id_evidencia: 8 }]]],
+    ]))
+    const res = crearRes()
+
+    await create(pedido({ id_accion: ID, hora_dispositivo: tomada.toISOString() }), res)
+
+    expect(res.status).toHaveBeenCalledWith(201)
+    const [, foto] = pool.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO evidencias_fotograficas'))
+    expect(foto[7]).toEqual(tomada) // fecha = hora en que se tomó
+    const [, registro] = pool.query.mock.calls.find(([sql]) => sql.includes('INSERT INTO sincronizaciones_actividad'))
+    expect(registro[0]).toBe(ID)
+    expect(registro[2]).toBe('foto')
+    expect(registro[9]).toBe(8) // id_evidencia
+  })
+
+  it('si la app la reenvía, devuelve la que ya se guardó sin escribir otra', async () => {
+    pool.query.mockImplementation(responder([
+      ['FROM sincronizaciones_actividad WHERE id_accion', [[{ accion: 'foto', id_evidencia: 8 }]]],
+      ['WHERE e.id_evidencia', [[{ id_evidencia: 8, autor: 'Soldador 1' }]]],
+    ]))
+    const res = crearRes()
+
+    await create(pedido({ id_accion: ID }), res)
+
+    expect(res.json).toHaveBeenCalledWith({ id_evidencia: 8, autor: 'Soldador 1', repetida: true })
+    expect(writeFile).not.toHaveBeenCalled()
+  })
+
+  it('400 si no indica la actividad', async () => {
+    const res = crearRes()
+    await create({ user: OPERARIO, body: { id_proyecto: '7', id_accion: ID }, file: { buffer: JPG } }, res)
+    expect(res.status).toHaveBeenCalledWith(400)
+    expect(writeFile).not.toHaveBeenCalled()
+  })
+})
+
 describe('evidencias.getArchivo', () => {
   it('debe responder 404 cuando la foto no existe', async () => {
     pool.query.mockResolvedValueOnce([[]])
