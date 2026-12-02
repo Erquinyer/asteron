@@ -28,11 +28,13 @@ export default defineConfig({
       // lines 7,4% · statements 6,9% · functions 5,3% · branches 5,87%.
       // Sube con las pruebas de IniciarActividadModal (equipo elegido al iniciar):
       // lines 11,9% · statements 10,9% · functions 7,5% · branches 8%.
+      // Sube con la base de la interfaz móvil (src/movil, entrega 2 de la fase 1):
+      // lines 17,5% · statements 16,3% · functions 12,9% · branches 11,4%.
       thresholds: {
-        lines: 11,
-        functions: 7,
-        branches: 7,
-        statements: 10,
+        lines: 17,
+        functions: 12,
+        branches: 11,
+        statements: 16,
       },
     },
   },

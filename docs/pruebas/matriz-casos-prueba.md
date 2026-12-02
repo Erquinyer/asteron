@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (29 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (30 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -77,6 +77,7 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-27 | El operario solo ve sus actividades (SC-03) | Unitario (backend) | Positivo y negativo | Operario id 8; Coordinador de Planta; Ejecutivo Comercial | `getAll`, `getByFase`, `getEquipos`, `getCorrecciones` — `backend/tests/programacion.controller.test.js` (6 pruebas) | Al operario se le agrega `pp.id_operario = ?` con su id; la actividad de otro responde 404 en equipos; coordinación y quien tiene Proyectos no se filtran | Como se espera | ✅ Pasa |
 | CP-UNIT-28 | "Programación de hoy" del Dashboard por operario (SC-03) | Unitario (backend) | Positivo | Operario id 8; Coordinador de Planta | `getStats` — `backend/tests/dashboard.controller.test.js` (2 pruebas) | El operario recibe solo las suyas; la coordinación, todas las del día | Como se espera | ✅ Pasa |
 | CP-UNIT-29 | El operario ajusta el avance de sus actividades (SC-04) | API (Supertest) | Positivo y negativo | Operario id 5; actividad propia, ajena, inexistente y programada; coordinación sin `editar` | `PATCH /api/programacion/:id/avance` — `backend/tests/api/programacion.test.js` (5 pruebas) | 200 en la suya en curso; 403 en la de otro sin tocar el avance; 404; 400 si no está en curso; la coordinación sigue necesitando `editar` | Como se espera | ✅ Pasa |
+| CP-UNIT-30 | Base de la interfaz móvil (fase 1, entrega 2) | Componente (frontend) | Positivo y negativo | Operario; Ejecutivo Comercial; sin señal | `src/movil/*.test.jsx` (19 pruebas): login que recuerda el correo, pestañas con contador de alertas, aviso sin conexión, pantalla "versión web", alertas por severidad, cambio de contraseña, tema oscuro, cerrar sesión | Cada pantalla responde por rol y nombre accesible; el rol sin app no ve pestañas; sin señal aparece el aviso | Como se espera | ✅ Pasa |
 | CP-INT-06 | Migración y flujo con MySQL real (SC-02) | Integración (manual) | Positivo | Base de desarrollo | `migrate_equipos_actividad.js` dos veces; operario inicia con taladro + tronzadora; otro intenta el taladro | Copia 3 equipos y quita la columna; 2.ª vez no hace nada; 200 con dos herramientas; 409 al segundo operario | Como se espera (1 dic 2026) | ✅ Pasa |
 
 ## 3. Integración con MySQL real (5 casos)

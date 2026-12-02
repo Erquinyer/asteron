@@ -1,15 +1,19 @@
 import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Navigate, Outlet } from 'react-router-dom'
 import Sidebar from '../components/layout/Sidebar'
 import TopBar from '../components/layout/TopBar'
 import PoliticaDatosModal from '../components/PoliticaDatosModal'
 import { getUser } from '../utils/auth'
+import { usaInterfazMovil } from '../movil/plataforma'
 
 const AppLayout = () => {
   const [sidebarOpen, setSidebarOpen]           = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const user = getUser()
   const [politicaPendiente, setPoliticaPendiente] = useState(!!user?.politica_pendiente)
+
+  // En la app nativa, quien ya tiene interfaz móvil no ve la web
+  if (usaInterfazMovil(user?.rol)) return <Navigate to="/m/hoy" replace />
 
   return (
     <div className="flex h-screen bg-bg overflow-hidden">
