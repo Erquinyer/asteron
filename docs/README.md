@@ -44,7 +44,7 @@ docs/
 ├── vision-cierre-t6.md           ← qué queda en T6 y qué pasa a T7
 ├── deuda-tecnica.md              ← deuda priorizada + reflexión de los backends
 ├── proyecto/
-│   ├── informe-proyecto.md       ← informe de análisis y diseño (antes Sustentación_Proyecto_Asteron.docx)
+│   ├── informe-proyecto.md       ← informe v2: análisis, BD (diccionario y ER), arquitectura, requisitos y casos de uso
 │   ├── propuesta-tecnica.md      ← propuesta técnica de jun 2025
 │   ├── app-movil.md              ← app iOS/Android con Capacitor
 │   └── img/                      ← diagramas del informe
