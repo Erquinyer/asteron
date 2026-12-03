@@ -65,6 +65,14 @@ describe('horaAplicable', () => {
     expect(r.motivo).toBe('Fin anterior al inicio')
   })
 
+  it('al completar, no ajusta un fin en el mismo segundo del inicio (MySQL redondea al segundo)', async () => {
+    const inicio = new Date('2026-12-02T09:30:04') // guardado redondeado
+    const r = await horaAplicable(sinCruce(), {
+      horaDispositivo: new Date('2026-12-02T09:30:03.900'), ahora, tipo: 'completar', prog: { ...prog, hora_inicio: inicio },
+    })
+    expect(r).toEqual({ hora: inicio, ajustada: false, motivo: null }) // se usa el inicio: tiempo real 0, no negativo
+  })
+
   it('ajusta si se cruza con otra actividad del operario (decisión 3)', async () => {
     const db = conCruce()
     const r = await horaAplicable(db, { horaDispositivo: hace(60), ahora, tipo: 'iniciar', prog })

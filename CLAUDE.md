@@ -76,7 +76,12 @@ frontend/
     movil/         ← mobile UI for the Capacitor app (docs/proyecto/app-movil-analisis.md): own routes /m/login and /m/*,
                       LayoutMovil (bottom tabs), estilos.js (web tokens, 56px touch targets); plataforma.js decides who
                       gets it (ROLES_APP_MOVIL, native only, master switch INTERFAZ_MOVIL_ACTIVA — now true);
-                      HoyOperario is the operario's home. LayoutMovil is a fixed full-screen shell (only <main> scrolls — otherwise iOS rubber-banding drags the tab bar); pull-to-refresh lives in movil/deslizar.js; HojaInferior pushes a history entry so the iOS back swipe (enabled natively by AsteronViewController in ios/App/App/AppDelegate.swift) / Android back closes the sheet first. Camera needs NSCameraUsageDescription (Info.plist) and android.permission.CAMERA, or iOS kills the app. Tool selection logic is shared with the web modal through
+                      HoyOperario is the operario's home. LayoutMovil is a fixed full-screen shell (only <main> scrolls — otherwise iOS rubber-banding drags the tab bar); pull-to-refresh lives in movil/deslizar.js; HojaInferior pushes a history entry so the iOS back swipe (enabled natively by AsteronViewController in ios/App/App/AppDelegate.swift) / Android back closes the sheet first. Camera needs NSCameraUsageDescription (Info.plist) and android.permission.CAMERA, or iOS kills the app.
+                      Offline queue (SC-05): movil/cola/ (IndexedDB almacen.js, procesarCola in enviar.js, useCola in LayoutMovil,
+                      aplicarPendientes overlay). HoyOperario goes direct when online and queues when offline / the request never
+                      reached the server / the activity already has queued actions (order). Queue requests pass { cola: true } so
+                      axios.js doesn't log out on 401. useCola's return value is memoized — it's used in effect deps (a new object
+                      per render caused an infinite render loop). Tests: fake-indexeddb/auto in src/test/setup.js Tool selection logic is shared with the web modal through
                       components/programacion/useSeleccionHerramientas.js (also exports preguntaEquipo) — change it there, not twice
 ```
 

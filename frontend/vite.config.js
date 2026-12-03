@@ -32,11 +32,13 @@ export default defineConfig({
       // lines 17,5% · statements 16,3% · functions 12,9% · branches 11,4%.
       // Sube con la pantalla Hoy del operario (entrega 3):
       // lines 21,7% · statements 20,5% · functions 17,3% · branches 15%.
+      // Sube con la cola sin conexión de la app (SC-05, entrega 2):
+      // lines 27,4% · statements 26% · functions 20,8% · branches 17,4%.
       thresholds: {
-        lines: 21,
-        functions: 17,
-        branches: 15,
-        statements: 20,
+        lines: 27,
+        functions: 20,
+        branches: 17,
+        statements: 25,
       },
     },
   },

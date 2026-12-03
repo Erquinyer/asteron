@@ -25,10 +25,12 @@ api.interceptors.request.use((config) => {
 // Se ejecuta DESPUÉS de cada respuesta.
 // Si el servidor devuelve 401 Y hay sesión activa (token expirado) → cierra la sesión.
 // Si no hay sesión es porque estamos en el login: dejamos que el catch del componente maneje el error.
+// Los envíos de la cola sin conexión (config.cola, SC-05) no cierran la sesión de golpe:
+// la app avisa que la sesión venció y conserva lo que falta por enviar.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.cola) {
       const session = JSON.parse(localStorage.getItem('asteron_auth') || 'null')
       if (session?.token) {
         logout()

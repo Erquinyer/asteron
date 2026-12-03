@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import { ChevronRight, Info, Lock, LogOut, Moon, Shield } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { changePassword } from '../api/perfil.service'
@@ -8,7 +8,7 @@ import { initials } from '../utils/initials'
 import { validarPassword } from '../utils/validaciones'
 import { useDarkMode } from '../context/DarkModeContext'
 import HojaInferior from './componentes/HojaInferior'
-import { botonPrincipal, campo, etiqueta, tarjeta } from './estilos'
+import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from './estilos'
 
 const fila = 'w-full min-h-14 flex items-center gap-3 px-4 text-left text-[16px] text-ink'
 
@@ -68,7 +68,12 @@ export default function PerfilMovil() {
   const [oscuro, setOscuro] = useDarkMode()
   const [cambiandoClave, setCambiandoClave] = useState(false)
 
-  const salir = () => { logout(); navigate('/m/login', { replace: true }) }
+  const cola = useOutletContext()?.cola
+  const [confirmarSalida, setConfirmarSalida] = useState(false)
+  const porEnviar = cola?.acciones.length || 0
+  const cerrarSesion = () => { logout(); navigate('/m/login', { replace: true }) }
+  // Con acciones sin enviar se avisa: quedan guardadas y se envían al volver a entrar
+  const salir = () => (porEnviar ? setConfirmarSalida(true) : cerrarSesion())
 
   return (
     <div className="flex flex-col min-h-full">
@@ -125,6 +130,19 @@ export default function PerfilMovil() {
       </div>
 
       {cambiandoClave && <CambiarContrasena onClose={() => setCambiandoClave(false)} />}
+      {confirmarSalida && (
+        <HojaInferior titulo="Tienes acciones sin enviar" onClose={() => setConfirmarSalida(false)}>
+          <p className="text-[16px] text-ink mb-5">
+            {porEnviar === 1 ? 'Hay 1 acción' : `Hay ${porEnviar} acciones`} guardadas en este celular. Si cierras sesión,
+            se enviarán cuando vuelvas a entrar con tu usuario.
+          </p>
+          <div className="space-y-3">
+            <button type="button" onClick={cerrarSesion}
+              className="h-14 w-full rounded-card bg-error text-white text-[16px] font-semibold">Cerrar sesión de todos modos</button>
+            <button type="button" onClick={() => setConfirmarSalida(false)} className={botonSecundario}>Cancelar</button>
+          </div>
+        </HojaInferior>
+      )}
     </div>
   )
 }
