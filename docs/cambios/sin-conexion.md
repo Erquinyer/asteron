@@ -7,7 +7,7 @@
 | **Módulo** | Programación de planta (app móvil del operario) y evidencia fotográfica |
 | **Depende de** | [SC-01](equipo-al-iniciar.md), [SC-02](varias-herramientas.md), [SC-03](operario-solo-sus-actividades.md), [SC-04](avance-operario.md) y la fase 1 de la app móvil |
 | **Requisitos afectados** | RF-14, RF-15 (hora de inicio y fin), RF-18 (correcciones con trazabilidad), RF-25 (evidencia), RNF-05, RNF-12, RNF-17 |
-| **Estado** | Plan aprobado (2 dic 2026). **Entrega 1 (servidor) implementada** en `gabriel/sin-conexion-servidor`; siguen la 2 (app) y la 3 (web) |
+| **Estado** | Plan aprobado (2 dic 2026). Entrega 1 (servidor) en `main` (PR #71/#72). **Entrega 2 (app) implementada** en `gabriel/sin-conexion-app`; sigue la 3 (web y cierre) |
 | **Jira** | [SCRUM-46](https://asteron-macromet.atlassian.net/browse/SCRUM-46) |
 
 ## 1. Qué se pide
@@ -74,7 +74,7 @@ Sin esos campos, todo funciona exactamente como hoy (la web y la app con señal 
 | No está en el futuro (tolerancia de **2 minutos** por relojes desfasados) | El celular tiene la hora adelantada | "Hora del celular en el futuro" |
 | No tiene más de **12 horas** | Se envió al día siguiente | "Más de 12 horas sin enviar" |
 | No es anterior al día programado de la actividad | Inicio del 1 dic en una actividad del 2 dic | "Anterior al día programado" |
-| Completar: después del inicio | Fin 07:00 con inicio 07:02 | "Fin anterior al inicio" |
+| Completar: después del inicio (con 1 s de tolerancia, porque MySQL guarda la hora redondeada al segundo) | Fin 07:00 con inicio 07:02 | "Fin anterior al inicio" |
 | No se cruza con otra actividad del mismo operario (la misma regla de `corregirTiempos`) | Inicio 07:02 cuando otra terminó a las 07:30 | "Se cruza con otra actividad" |
 
 **3. Auditoría: nueva tabla `sincronizaciones_actividad`.** Sigue el mismo patrón que `correcciones_tiempo`: una fila por cada acción que llegó con `id_accion`.
@@ -173,3 +173,24 @@ Sin esos campos, todo funciona exactamente como hoy (la web y la app con señal 
 Si dos envíos de la misma acción llegan a la vez, el segundo choca con el `UNIQUE` de `id_accion`: el servidor deshace lo suyo (y, si era una foto, borra la copia) y responde lo que guardó el primero.
 
 **Pruebas:** backend 444 (+24): `tests/sincronizacion.test.js` (reglas), `tests/api/programacion.test.js` (iniciar, completar, avance, reenvío, lectura) y `tests/evidencias.test.js` (fotos). Con MySQL real (base de desarrollo, con respaldo previo): la migración dos veces y un reenvío que responde `repetida` (CP-INT-07).
+
+## 11. Implementación de la entrega 2 (cola en la app)
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Almacén | `frontend/src/movil/cola/almacen.js` | IndexedDB (`asteron-movil`): la cola `acciones` y las `copias` (última lista de actividades y herramientas de cada una). Sin librería |
+| Envío | `cola/enviar.js` | `procesarCola`: en orden, con `id_accion` y la hora del celular. Se detiene sin señal, con la sesión vencida (401) o si el servidor falla; un 4xx deja la acción en conflicto y lo siguiente de esa actividad espera (las fotos no). Las fotos se guardan como bytes y se rearman al enviar |
+| Estado | `cola/useCola.js` | Una cola por sesión (en `LayoutMovil`). Envía al abrir, al volver la señal, al volver a la app, al bajar para actualizar y cada minuto si hay pendientes. Un avance nuevo reemplaza al pendiente de la misma actividad |
+| Vista | `cola/vista.js` | `aplicarPendientes`: la lista con lo pendiente encima (iniciado → "En curso" con chip; completado → sale de la lista). Máximo 10 fotos pendientes |
+| Pantalla | `HoyOperario.jsx` | Con señal va directo; sin señal, si la petición no llega o si la actividad ya tiene algo en cola (para respetar el orden), a la cola. Sin señal muestra la última copia ("Datos guardados a las 07:40") |
+| Herramientas | `useSeleccionHerramientas(item, cargar)` | La app le pasa una carga con copia: sin señal usa la última y avisa "disponibilidad sin confirmar" |
+| Avisos | `LayoutMovil.jsx`, `componentes/AccionesPorEnviar.jsx` | "Sin conexión · N acciones por enviar · Ver", "N acciones necesitan tu atención", "Tu sesión venció · Iniciar sesión" y la hoja "Acciones por enviar" (diseño 2b) |
+| Conflicto | `TarjetaEnCurso.jsx` | Dentro de la tarjeta: "No se pudo iniciar" + "Elegir herramienta" (conserva la hora) o "Descartar" (ajuste 4) |
+| Sesión | `api/axios.js` | Los envíos de la cola (`{ cola: true }`) no cierran la sesión con un 401: la app avisa y la cola se conserva. Cerrar sesión con pendientes pide confirmación |
+| Regla del servidor en el celular | `HoyOperario.jsx` | Con una actividad en curso no se puede iniciar otra (el servidor responde 409; ahora la app tampoco lo permite) |
+
+**Pruebas:** frontend 113 (+15): `cola/cola.test.js` (almacén con `fake-indexeddb`, orden, sin señal, sesión vencida, conflicto que bloquea solo esa actividad, fotos), `HoyOperario.test.jsx` (sin señal va a la cola, petición que no llega, chip "Pendiente de enviar", conflicto en la tarjeta, bloqueo de una segunda actividad). E2E `e2e/tests/app-movil-sin-conexion.spec.js` con `context.setOffline`: iniciar y completar sin señal y, al volver, "2 acciones enviadas" con las dos acciones registradas en el servidor.
+
+**Hallazgo al revisarla en el navegador:** al iniciar sin señal la pantalla quedaba en blanco por un ciclo infinito de renders (el objeto de la cola era nuevo en cada render y se usaba como dependencia). Se memorizó (`useMemo`) antes de integrarla.
+
+**Hallazgo del CI:** la E2E falló una vez de cada varias corridas. Si se iniciaba y completaba en el mismo segundo, MySQL guardaba el inicio redondeado (07:02:03,6 → 07:02:04) y el fin (07:02:03,9) quedaba "antes" del inicio, así que la hora se ajustaba sin motivo real. Se tolera 1 segundo y, en ese caso, el fin toma la hora de inicio (tiempo real 0, nunca negativo). Prueba nueva en `backend/tests/sincronizacion.test.js`.

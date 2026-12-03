@@ -9,6 +9,7 @@ import { fechaColumnaISO } from './dates.js'
 
 export const TOLERANCIA_FUTURO_MS = 2 * 60 * 1000       // relojes desfasados (decisión 1)
 export const ANTIGUEDAD_MAXIMA_MS = 12 * 60 * 60 * 1000 // sección 7.2 del análisis de la app
+const TOLERANCIA_REDONDEO_MS = 1000                     // DATETIME sin fracciones de segundo
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -50,7 +51,14 @@ export async function horaAplicable(db, { horaDispositivo, ahora, tipo, prog }) 
 
   const inicioDelDia = new Date(`${fechaColumnaISO(prog.fecha)}T00:00:00`)
   if (h < inicioDelDia) return ajustar('Anterior al día programado')
-  if (tipo === 'completar' && prog.hora_inicio && h <= new Date(prog.hora_inicio)) return ajustar('Fin anterior al inicio')
+  // MySQL guarda la hora de inicio redondeada al segundo: un fin en ese mismo
+  // segundo no es un error. Con más de 1 s antes del inicio, sí.
+  let fin = h
+  if (tipo === 'completar' && prog.hora_inicio) {
+    const inicio = new Date(prog.hora_inicio)
+    if (h.getTime() < inicio.getTime() - TOLERANCIA_REDONDEO_MS) return ajustar('Fin anterior al inicio')
+    if (h < inicio) fin = inicio
+  }
 
   // Mismo criterio que corregirTiempos: no se cruza con otra actividad del operario
   const desde = tipo === 'completar' && prog.hora_inicio ? new Date(prog.hora_inicio) : h
@@ -62,7 +70,7 @@ export async function horaAplicable(db, { horaDispositivo, ahora, tipo, prog }) 
     [prog.id_operario, prog.id_programacion, h, ahora, desde])
   if (cruce) return ajustar('Se cruza con otra actividad')
 
-  return { hora: h, ajustada: false, motivo: null }
+  return { hora: fin, ajustada: false, motivo: null }
 }
 
 export async function registrarSincronizacion(db, {

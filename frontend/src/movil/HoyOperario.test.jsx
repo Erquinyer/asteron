@@ -30,21 +30,27 @@ const enCurso = actividad({
 const control = actividad({ id_programacion: 3, fase_nombre: 'Control de calidad', categoria_equipo: null })
 const atrasada = actividad({ id_programacion: 4, fecha: `${ayer}T00:00:00.000Z`, fase_nombre: 'Ensamble final' })
 
-const renderHoy = ({ lista = [enCurso, actividad(), control, atrasada], enLinea = true } = {}) => {
+const colaVacia = () => ({
+  acciones: [], encolar: vi.fn().mockResolvedValue(), sincronizar: vi.fn().mockResolvedValue(),
+  descartar: vi.fn(), reintentarConHerramientas: vi.fn(), sincronizada: 0,
+})
+
+const renderHoy = ({ lista = [enCurso, actividad(), control, atrasada], enLinea = true, cola = colaVacia() } = {}) => {
   login({ id_usuario: 5, nombre: 'Carlos Ruiz', rol: 'Operario', token: 'abc' })
   getProgramacion.mockResolvedValue({ data: lista })
+  getEquiposTurno.mockResolvedValue({ data: { requerido: true, categoria: null, maximo: 10, seleccionados: [], equipos: [] } })
   const recargarAlertas = vi.fn()
   const user = userEvent.setup()
   render(
     <MemoryRouter initialEntries={['/m/hoy']}>
       <Routes>
-        <Route path="/m" element={<Outlet context={{ alertas: [], recargarAlertas, enLinea }} />}>
+        <Route path="/m" element={<Outlet context={{ alertas: [], recargarAlertas, enLinea, cola }} />}>
           <Route path="hoy" element={<HoyOperario />} />
         </Route>
       </Routes>
     </MemoryRouter>,
   )
-  return { user, recargarAlertas }
+  return { user, recargarAlertas, cola }
 }
 
 beforeEach(() => vi.resetAllMocks())
@@ -70,7 +76,7 @@ describe('HoyOperario', () => {
 
   it('debe iniciar sin preguntar herramientas una fase que no las usa', async () => {
     updateEstadoTurno.mockResolvedValueOnce({})
-    const { user } = renderHoy()
+    const { user } = renderHoy({ lista: [actividad(), control, atrasada] }) // sin otra en curso
 
     await user.click(await screen.findByRole('button', { name: 'Iniciar Control de calidad de Góndola refrigerada' }))
 
@@ -79,12 +85,12 @@ describe('HoyOperario', () => {
   })
 
   it('debe pedir herramientas al iniciar Corte y enviarlas', async () => {
-    getEquiposTurno.mockResolvedValueOnce({ data: {
+    updateEstadoTurno.mockResolvedValueOnce({})
+    const { user } = renderHoy({ lista: [actividad(), control, atrasada] })
+    getEquiposTurno.mockResolvedValue({ data: {
       requerido: true, categoria: 'maquinaria_pesada', maximo: 10, seleccionados: [],
       equipos: [{ id_maquina: 9, nombre: 'Tronzadora 01', codigo: 'MP-001', categoria: 'maquinaria_pesada', disponible: true, motivo: null }],
     } })
-    updateEstadoTurno.mockResolvedValueOnce({})
-    const { user } = renderHoy()
 
     await user.click(await screen.findByRole('button', { name: 'Iniciar Corte de Góndola refrigerada' }))
     const hoja = await screen.findByRole('dialog', { name: '¿Qué herramientas vas a usar?' })
@@ -148,12 +154,55 @@ describe('HoyOperario', () => {
     expect(screen.getByRole('dialog', { name: '¿Terminaste Soldadura MIG?' })).toBeInTheDocument()
   })
 
-  it('sin conexión no deja iniciar, completar ni tomar fotos', async () => {
-    renderHoy({ enLinea: false })
+  it('con una actividad en curso no deja iniciar otra (misma regla del servidor)', async () => {
+    renderHoy()
+    expect(await screen.findByRole('button', { name: 'Iniciar Corte de Góndola refrigerada' })).toBeDisabled()
+    expect(screen.getAllByText('Termina la actividad en curso para iniciar otra').length).toBeGreaterThan(0)
+  })
 
-    expect(await screen.findByRole('button', { name: 'Completar' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Tomar foto' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Iniciar Corte de Góndola refrigerada' })).toBeDisabled()
+  it('sin señal guarda la acción en la cola en vez de enviarla (SC-05)', async () => {
+    const { user, cola } = renderHoy({ lista: [actividad(), control], enLinea: false })
+
+    await user.click(await screen.findByRole('button', { name: 'Iniciar Control de calidad de Góndola refrigerada' }))
+
+    expect(updateEstadoTurno).not.toHaveBeenCalled()
+    expect(cola.encolar).toHaveBeenCalledWith(expect.objectContaining({
+      tipo: 'iniciar', id_programacion: 3, id_proyecto: 7, resumen: { fase_nombre: 'Control de calidad', proyecto: 'Góndola refrigerada' },
+    }))
+  })
+
+  it('con señal, si la petición no llega al servidor, también la guarda en la cola', async () => {
+    updateEstadoTurno.mockRejectedValueOnce(new Error('Network Error')) // sin response: no llegó
+    const { user, cola } = renderHoy({ lista: [actividad(), control] })
+
+    await user.click(await screen.findByRole('button', { name: 'Iniciar Control de calidad de Góndola refrigerada' }))
+
+    await waitFor(() => expect(cola.encolar).toHaveBeenCalledWith(expect.objectContaining({ tipo: 'iniciar', id_programacion: 3 })))
+  })
+
+  it('muestra una acción pendiente: la actividad iniciada sin señal aparece en curso con su chip', async () => {
+    const cola = { ...colaVacia(), acciones: [{
+      id_accion: 'a1', tipo: 'iniciar', id_programacion: 3, estado: 'pendiente', orden: 1,
+      creada: new Date().toISOString(), datos: { equipos: [] },
+    }] }
+    renderHoy({ lista: [actividad(), control], cola })
+
+    const curso = await screen.findByRole('region', { name: 'En curso: Control de calidad' })
+    expect(within(curso).getByText('Pendiente de enviar')).toBeInTheDocument()
+  })
+
+  it('un conflicto de herramienta se muestra en la tarjeta con "Elegir herramienta"', async () => {
+    const cola = { ...colaVacia(), acciones: [{
+      id_accion: 'a1', tipo: 'iniciar', id_programacion: 1, estado: 'conflicto', orden: 1, creada: new Date().toISOString(),
+      datos: { id_maquinas: [9], equipos: [{ id_maquina: 9, nombre: 'Tronzadora 01' }] },
+      error: { mensaje: 'Tronzadora 01 ya está en uso o reservado hoy para otra actividad', herramienta: true },
+    }] }
+    renderHoy({ lista: [actividad(), control], cola })
+
+    const curso = await screen.findByRole('region', { name: 'En curso: Corte' })
+    expect(within(curso).getByRole('alert')).toHaveTextContent('Tronzadora 01 ya está en uso')
+    expect(within(curso).getByRole('button', { name: 'Elegir herramienta' })).toBeInTheDocument()
+    expect(within(curso).getByRole('button', { name: 'Completar' })).toBeDisabled()
   })
 
   it('debe avisar cuando no hay nada programado para hoy', async () => {

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { ArrowDown, Bell, ClipboardList, Loader2, Monitor, User, WifiOff } from 'lucide-react'
+import { AlertCircle, ArrowDown, Bell, ClipboardList, CloudUpload, Loader2, Monitor, User, WifiOff } from 'lucide-react'
 import { useFetch } from '../hooks/useFetch'
 import { getNotificaciones } from '../api/notificaciones.service'
 import { getUser, logout } from '../utils/auth'
@@ -8,6 +8,8 @@ import PoliticaDatosModal from '../components/PoliticaDatosModal'
 import { tieneInterfazMovil } from './plataforma'
 import { useEnLinea } from './useEnLinea'
 import { useDeslizarParaActualizar } from './deslizar'
+import { useCola } from './cola/useCola'
+import AccionesPorEnviar from './componentes/AccionesPorEnviar'
 import { botonPrincipal, botonSecundario } from './estilos'
 
 const PESTANAS = [
@@ -54,18 +56,40 @@ export default function LayoutMovil() {
   const contenido = useRef(null)
   const [actualizar, registrarActualizar] = useState(null)
   const { distancia, actualizando, listo } = useDeslizarParaActualizar(contenido, actualizar)
+  // Acciones hechas sin señal (SC-05): una sola cola por sesión
+  const cola = useCola({ idUsuario: user?.id_usuario, enLinea })
+  const [verAcciones, setVerAcciones] = useState(false)
+  const navigate = useNavigate()
 
   if (!tieneInterfazMovil(user?.rol)) return <SoloWeb />
 
+  // La sesión venció mientras había acciones por enviar: se guardan y se envían al volver a entrar
+  const entrarDeNuevo = () => { logout(); navigate('/m/login', { replace: true }) }
+  const porEnviar = cola.acciones.length
+  const aviso = (texto, clase, Icono, accion) => (
+    <div role="status"
+      className={`shrink-0 flex items-center justify-center gap-2 text-white text-[14px] font-semibold
+        px-4 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))] ${clase}`}>
+      <Icono size={16} aria-hidden="true" /> <span>{texto}</span>
+      {accion}
+    </div>
+  )
+  const botonVer = porEnviar > 0 && (
+    <button type="button" onClick={() => setVerAcciones(true)} className="ml-1 underline underline-offset-2 min-h-8">Ver</button>
+  )
+
   return (
     <div className="fixed inset-0 bg-bg flex flex-col">
-      {!enLinea && (
-        <div role="status"
-          className="shrink-0 flex items-center justify-center gap-2 bg-warning text-white
-            text-[14px] font-semibold px-4 py-2 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-          <WifiOff size={16} aria-hidden="true" /> Sin conexión
-        </div>
-      )}
+      {cola.sesionVencida
+        ? aviso(`Tu sesión venció · ${porEnviar} por enviar`, 'bg-error', AlertCircle,
+            <button type="button" onClick={entrarDeNuevo} className="ml-1 underline underline-offset-2 min-h-8">Iniciar sesión</button>)
+        : !enLinea
+          ? aviso(porEnviar ? `Sin conexión · ${porEnviar} ${porEnviar === 1 ? 'acción' : 'acciones'} por enviar` : 'Sin conexión',
+              'bg-warning', WifiOff, botonVer)
+          : cola.conflictos.length > 0
+            ? aviso(`${cola.conflictos.length} ${cola.conflictos.length === 1 ? 'acción necesita' : 'acciones necesitan'} tu atención`,
+                'bg-error', AlertCircle, botonVer)
+            : porEnviar > 0 && aviso(`Enviando ${porEnviar} ${porEnviar === 1 ? 'acción' : 'acciones'}…`, 'bg-primary', CloudUpload, botonVer)}
 
       <main ref={contenido}
         className="flex-1 overflow-y-auto overscroll-y-none px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-6">
@@ -77,7 +101,7 @@ export default function LayoutMovil() {
             {actualizando ? 'Actualizando…' : listo ? 'Suelta para actualizar' : 'Desliza para actualizar'}
           </div>
         )}
-        <Outlet context={{ alertas, recargarAlertas, enLinea, registrarActualizar }} />
+        <Outlet context={{ alertas, recargarAlertas, enLinea, registrarActualizar, cola }} />
       </main>
 
       <nav aria-label="Navegación principal"
@@ -104,6 +128,7 @@ export default function LayoutMovil() {
         })}
       </nav>
 
+      {verAcciones && <AccionesPorEnviar cola={cola} enLinea={enLinea} onClose={() => setVerAcciones(false)} />}
       {politicaPendiente && <PoliticaDatosModal onAceptada={() => setPoliticaPendiente(false)} />}
     </div>
   )

@@ -19,7 +19,8 @@ const normalizar = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace
 // ubicación y se filtra por categoría. Si la fase exige una categoría, al menos una
 // de las elegidas debe ser de ella. El servidor vuelve a validar al guardar (otra
 // persona pudo tomar un equipo mientras tanto).
-export function useSeleccionHerramientas(item) {
+// cargar: de dónde sale la lista (la app móvil usa una copia guardada sin señal, SC-05)
+export function useSeleccionHerramientas(item, cargar = getEquiposTurno) {
   const [datos,       setDatos]       = useState(null)
   const [error,       setError]       = useState(null)
   const [elegidos,    setElegidos]    = useState([])
@@ -29,7 +30,7 @@ export function useSeleccionHerramientas(item) {
 
   useEffect(() => {
     let vigente = true
-    getEquiposTurno(item.id_programacion)
+    cargar(item.id_programacion)
       .then(({ data }) => {
         if (!vigente) return
         setDatos(data)
@@ -39,7 +40,7 @@ export function useSeleccionHerramientas(item) {
       })
       .catch(err => { if (vigente) setError(err.response?.data?.message || 'No se pudieron cargar las herramientas') })
     return () => { vigente = false }
-  }, [item.id_programacion])
+  }, [item.id_programacion, cargar])
 
   const porId = useMemo(() => new Map((datos?.equipos || []).map(e => [e.id_maquina, e])), [datos])
   const maximo = datos?.maximo ?? 10
