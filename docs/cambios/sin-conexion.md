@@ -7,7 +7,7 @@
 | **Módulo** | Programación de planta (app móvil del operario) y evidencia fotográfica |
 | **Depende de** | [SC-01](equipo-al-iniciar.md), [SC-02](varias-herramientas.md), [SC-03](operario-solo-sus-actividades.md), [SC-04](avance-operario.md) y la fase 1 de la app móvil |
 | **Requisitos afectados** | RF-14, RF-15 (hora de inicio y fin), RF-18 (correcciones con trazabilidad), RF-25 (evidencia), RNF-05, RNF-12, RNF-17 |
-| **Estado** | Plan aprobado (2 dic 2026). Entrega 1 (servidor) en `main` (PR #71/#72). **Entrega 2 (app) implementada** en `gabriel/sin-conexion-app`; sigue la 3 (web y cierre) |
+| **Estado** | **Implementado** (3 dic 2026): servidor (PR #71/#72), cola en la app (PR #73/#74) y marca en la web (entrega 3). Validado en un iPhone real en modo avión |
 | **Jira** | [SCRUM-46](https://asteron-macromet.atlassian.net/browse/SCRUM-46) |
 
 ## 1. Qué se pide
@@ -194,3 +194,17 @@ Si dos envíos de la misma acción llegan a la vez, el segundo choca con el `UNI
 **Hallazgo al revisarla en el navegador:** al iniciar sin señal la pantalla quedaba en blanco por un ciclo infinito de renders (el objeto de la cola era nuevo en cada render y se usaba como dependencia). Se memorizó (`useMemo`) antes de integrarla.
 
 **Hallazgo del CI:** la E2E falló una vez de cada varias corridas. Si se iniciaba y completaba en el mismo segundo, MySQL guardaba el inicio redondeado (07:02:03,6 → 07:02:04) y el fin (07:02:03,9) quedaba "antes" del inicio, así que la hora se ajustaba sin motivo real. Se tolera 1 segundo y, en ese caso, el fin toma la hora de inicio (tiempo real 0, nunca negativo). Prueba nueva en `backend/tests/sincronizacion.test.js`.
+
+## 12. Implementación de la entrega 3 (web y cierre)
+
+| Pieza | Archivo | Qué hace |
+|---|---|---|
+| Datos de la marca | `programacion.controller.js` → `getAll` | Cada actividad trae `acciones_sin_conexion` y `horas_ajustadas` |
+| Ícono | `components/programacion/RegistroSinConexion.jsx` → `MarcaSinConexion` | En la fila de la lista y en la tarjeta Kanban de Programación. Ícono de advertencia si alguna hora se ajustó (decisión 4: solo en Programación) |
+| Detalle | `RegistroSinConexion` en el detalle de la actividad | Tabla con la acción, la hora del celular, la guardada y el estado ("Hora del celular", el motivo si se ajustó, o "El avance no usa hora"). Solo consulta el servidor si la actividad tiene acciones sin conexión |
+
+**Pruebas:** frontend 117 (+4, `RegistroSinConexion.test.jsx`). Revisada en la web real: la actividad con un registro sin conexión muestra el ícono y su tabla.
+
+**Prueba en un iPhone real (3 dic 2026, CP-MAN-02):** el usuario, con la app instalada por cable y el Mac en el hotspot del iPhone, activó el modo avión, guardó el avance, tomó una foto, completó una actividad e inició otra eligiendo herramienta de la copia ("disponibilidad sin confirmar"); al quitar el modo avión la app envió las acciones y la web mostró la marca "Registrada sin conexión" con la hora del celular. Todo funcionó como se esperaba.
+
+Con esta entrega se cierra la fase 1b de la app móvil ([SCRUM-46](https://asteron-macromet.atlassian.net/browse/SCRUM-46)).

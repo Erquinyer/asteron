@@ -81,7 +81,9 @@ frontend/
                       aplicarPendientes overlay). HoyOperario goes direct when online and queues when offline / the request never
                       reached the server / the activity already has queued actions (order). Queue requests pass { cola: true } so
                       axios.js doesn't log out on 401. useCola's return value is memoized — it's used in effect deps (a new object
-                      per render caused an infinite render loop). Tests: fake-indexeddb/auto in src/test/setup.js Tool selection logic is shared with the web modal through
+                      per render caused an infinite render loop). Tests: fake-indexeddb/auto in src/test/setup.js.
+                      Web mark: getAll returns acciones_sin_conexion/horas_ajustadas; components/programacion/RegistroSinConexion.jsx
+                      (MarcaSinConexion icon in row/Kanban + detail table). SC-05 closed 3 dic 2026 (validated on a real iPhone) Tool selection logic is shared with the web modal through
                       components/programacion/useSeleccionHerramientas.js (also exports preguntaEquipo) — change it there, not twice
 ```
 
