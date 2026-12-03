@@ -26,25 +26,48 @@ export const getRoles = async (_req, res) => {
   }
 }
 
+// Siguiente código EMP-NNN: el mayor NÚMERO más 1. Antes se ordenaba como texto
+// y, como texto, "EMP-999" > "EMP-1000": desde EMP-1000 toda alta sin código
+// chocaba (DEF-11, issue #25).
+const siguienteCodigoEmpleado = async () => {
+  const [[{ ultimo }]] = await pool.query(
+    `SELECT COALESCE(MAX(CAST(SUBSTRING(codigo_empleado, 5) AS UNSIGNED)), 0) AS ultimo
+     FROM usuarios WHERE codigo_empleado REGEXP '^EMP-[0-9]+$'`)
+  return `EMP-${String(Number(ultimo) + 1).padStart(3, '0')}`
+}
+// En cada choque gana una alta: alcanza para 10 altas sin código exactamente a la vez
+const INTENTOS_CODIGO = 10
+
+// Qué llave única se repitió (MySQL la nombra en el mensaje del error)
+const llaveRepetida = (err) => (/uq_codigo_empleado/.test(err.sqlMessage || err.message || '') ? 'codigo'
+  : /uq_usuario_correo/.test(err.sqlMessage || err.message || '') ? 'correo' : null)
+
 export const create = async (req, res) => {
   const { nombre, correo, password, id_rol, codigo_empleado } = req.body
   if (!nombre || !correo || !password) {
     return res.status(400).json({ message: 'Nombre, correo y contraseña son requeridos' })
   }
   try {
-    // Auto-generar código si no se proporciona
-    let codigo = codigo_empleado?.trim() || null
-    if (!codigo) {
-      const [[last]] = await pool.query(
-        `SELECT codigo_empleado FROM usuarios WHERE codigo_empleado LIKE 'EMP-%' ORDER BY codigo_empleado DESC LIMIT 1`)
-      const num = last ? parseInt(last.codigo_empleado.replace('EMP-', '')) + 1 : 1
-      codigo = `EMP-${String(num).padStart(3, '0')}`
-    }
-
+    // El hash va antes de calcular el código: tarda, y entre la lectura y el
+    // INSERT agrandaba la ventana en la que otra alta toma el mismo número
     const hash = await bcrypt.hash(password, 10)
-    const [result] = await pool.query(
-      `INSERT INTO usuarios (codigo_empleado, nombre, correo, password_hash, id_rol, estado) VALUES (?,?,?,?,?,1)`,
-      [codigo, nombre, correo, hash, id_rol || null])
+    const manual = codigo_empleado?.trim() || null
+
+    // Dos altas a la vez pueden calcular el mismo código: el UNIQUE rechaza la
+    // segunda y se reintenta con el siguiente número
+    let result
+    for (let intento = 1; ; intento++) {
+      const codigo = manual || await siguienteCodigoEmpleado()
+      try {
+        ;[result] = await pool.query(
+          `INSERT INTO usuarios (codigo_empleado, nombre, correo, password_hash, id_rol, estado) VALUES (?,?,?,?,?,1)`,
+          [codigo, nombre, correo, hash, id_rol || null])
+        break
+      } catch (err) {
+        const reintentar = !manual && err.code === 'ER_DUP_ENTRY' && llaveRepetida(err) === 'codigo' && intento < INTENTOS_CODIGO
+        if (!reintentar) throw err
+      }
+    }
     const [[user]] = await pool.query(
       `SELECT u.id_usuario, u.codigo_empleado, u.nombre, u.correo, u.estado, r.nombre AS rol
        FROM usuarios u LEFT JOIN roles r ON u.id_rol = r.id_rol WHERE u.id_usuario = ?`,
@@ -55,7 +78,11 @@ export const create = async (req, res) => {
     })
     res.status(201).json(user)
   } catch (err) {
-    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'El correo o código ya está registrado' })
+    if (err.code === 'ER_DUP_ENTRY') {
+      const llave = llaveRepetida(err)
+      return res.status(409).json({ message: llave === 'correo' ? 'El correo ya está registrado'
+        : llave === 'codigo' ? 'El código de empleado ya está registrado' : 'El correo o código ya está registrado' })
+    }
     responderError(res, err, 'usuarios.create', 'Error al crear usuario')
   }
 }

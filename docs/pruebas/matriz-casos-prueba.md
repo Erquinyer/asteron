@@ -42,7 +42,7 @@ Precondición común: ambiente de pruebas recién creado con `bash docs/pruebas/
 | CP-API-28 | Ruta del API que no existe | API | Negativo | — | `GET /no-existe` (token Admin) | Responde 404; Responde JSON, no HTML | 404 · 2/2 validaciones | ✅ Pasa |
 | CP-API-29 | Listado de usuarios no expone contraseñas | API | Positivo | — | `GET /usuarios` (token Admin) | Responde 200; Ningún usuario trae password_hash | 200 · 2/2 validaciones | ✅ Pasa |
 
-## 2. Unitarias y de API con Supertest — Vitest (35 casos representativos)
+## 2. Unitarias y de API con Supertest — Vitest (36 casos representativos)
 
 La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos son los casos de las reglas críticas. Datos: BD simulada con `vi.mock` y fechas fijas o reloj simulado (`vi.useFakeTimers`). Pasos: `pnpm test` en `backend/` o `frontend/`.
 
@@ -83,6 +83,7 @@ La suite completa tiene **343 pruebas de backend** y **48 de frontend**. Estos s
 | CP-UNIT-33 | Acciones sin conexión en los endpoints (SC-05) | API (Supertest) y unitario | Positivo y negativo | `id_accion` nuevo y repetido | `PATCH /estado`, `PATCH /avance`, `POST /evidencias`, `GET /:id/sincronizaciones` (11 pruebas) | Completar con la hora del celular calcula el tiempo real; un reenvío responde `repetida` sin aplicar ni escribir otra foto; no se cancela sin conexión; el operario solo ve sus registros | Como se espera | ✅ Pasa |
 | CP-UNIT-34 | Cola sin conexión en la app (SC-05) | Unitario y componente (frontend) | Positivo y negativo | IndexedDB simulado (`fake-indexeddb`); iniciar, avance, completar y foto en cola | `src/movil/cola/cola.test.js` (11) y `HoyOperario.test.jsx` (+5) | Envía en orden con `id_accion` y hora del celular; sin señal o con sesión vencida se detiene sin perder nada; un conflicto bloquea solo esa actividad (las fotos siguen); sin señal la acción va a la cola y la tarjeta muestra "Pendiente de enviar" | Como se espera | ✅ Pasa |
 | CP-UNIT-35 | Marca "Registrada sin conexión" en la web (SC-05) | Componente (frontend) | Positivo y negativo | Actividad sin acciones, con 2 (1 ajustada) y con avance | `RegistroSinConexion.test.jsx` (4 pruebas) | Sin acciones no muestra nada ni consulta; el ícono dice cuántas horas se ajustaron; el detalle muestra hora del celular, guardada y motivo, y "El avance no usa hora" | Como se espera | ✅ Pasa |
+| CP-UNIT-36 | Código de empleado automático (DEF-11, #25) | API (Supertest) | Positivo y negativo | Último EMP-999; choque con otra alta; 10 choques; correo repetido; código manual repetido | `POST /api/usuarios` — `backend/tests/api/usuarios-codigo.test.js` (5 pruebas) | Después de EMP-999 sigue EMP-1000; ante un choque reintenta con el siguiente; tras 10 choques 409 del código; el correo repetido no se reintenta y el 409 dice "correo"; un código manual no se cambia | Fallan las 5 sin la corrección y pasan con ella | ✅ Pasa |
 | CP-INT-06 | Migración y flujo con MySQL real (SC-02) | Integración (manual) | Positivo | Base de desarrollo | `migrate_equipos_actividad.js` dos veces; operario inicia con taladro + tronzadora; otro intenta el taladro | Copia 3 equipos y quita la columna; 2.ª vez no hace nada; 200 con dos herramientas; 409 al segundo operario | Como se espera (1 dic 2026) | ✅ Pasa |
 | CP-INT-07 | Migración y reenvío con MySQL real (SC-05) | Integración (manual) | Positivo y negativo | Base de desarrollo con respaldo previo | `pnpm migrar` dos veces; `PATCH /programacion/57/avance` con un `id_accion` dos veces; `GET /57/sincronizaciones`; `id_accion: "abc"` | Crea la tabla y la 2.ª vez no hace nada; el reenvío responde `repetida`; queda 1 registro con la hora del celular y la de llegada; 400 con un id inválido | Como se espera (2 dic 2026) | ✅ Pasa |
 
@@ -98,7 +99,7 @@ Datos: contenedor `mysql-test` desechable (puerto 3308). Pasos: `docker compose 
 | CP-INT-04 | Nombre de más de 120 caracteres | Integración | Negativo | 400, no 500 | — | ⏸ Ídem |
 | CP-INT-05 | Datos inválidos no dejan registros a medias | Integración | Negativo | No inserta nada | — | ⏸ Ídem |
 
-## 4. End-to-end — Playwright (5 casos)
+## 4. End-to-end — Playwright (6 casos)
 
 Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=5174 E2E_API_URL=http://localhost:3001/api pnpm test`.
 
@@ -109,6 +110,7 @@ Datos: usuario `admin@macromet.com.co` del seed. Pasos: `cd e2e && FRONT_PORT=51
 | CP-E2E-03 | Programar sin equipo y elegirlo al iniciar (SC-01) | E2E | Positivo | Programar en Corte (el formulario no pide equipo) → la fila dice "La elige el operario" → Iniciar → "¿Qué herramientas vas a usar?" → buscar por código → marcar la tronzadora → "Iniciar actividad (1)" | Queda "En proceso" con la tronzadora | En proceso con la tronzadora elegida (CI, PR #51) | ✅ Pasa |
 | CP-E2E-04 | El operario trabaja desde la app (fase 1) | E2E | Positivo | Pantalla 390×844 → `/m/login` con un operario nuevo → autorizar la política → "Iniciar Corte" → buscar la herramienta por código y marcarla → avance 40 % → "Completar actividad" | Queda en curso con la herramienta, guarda el avance y al completar no quedan actividades para hoy | Pasa en el CI (job `test-e2e`, PR #67, 2,0 s) | ✅ Pasa |
 | CP-E2E-05 | Trabajar sin señal y sincronizar (SC-05) | E2E | Positivo | Llega la copia de herramientas → `context.setOffline(true)` → iniciar Corte con la herramienta de la copia ("disponibilidad sin confirmar") → completar → `setOffline(false)` | "1 acción por enviar", luego "2 acciones por enviar", al volver "2 acciones enviadas"; en el servidor la actividad queda completada con 2 registros sin ajustar | Pasa en el CI al primer intento, dos corridas seguidas (PR #73), tras corregir el redondeo al segundo | ✅ Pasa |
+| CP-E2E-06 | Altas simultáneas de usuarios sin código (DEF-11) | E2E | Positivo | Un usuario con `EMP-999` (o el mayor + 1) creado a mano → 6 `POST /api/usuarios` a la vez sin código | Los 6 responden 201 con códigos distintos y consecutivos después del borde | Pasa en el CI contra MySQL real al primer intento (PR #77, 0,8 s) | ✅ Pasa |
 
 ## 5. Manual (2 casos)
 

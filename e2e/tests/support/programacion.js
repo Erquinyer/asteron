@@ -33,8 +33,8 @@ export async function crearEscenarioTurno(api) {
         correo: `operario-${sufijo.toLowerCase()}@e2e.test`,
         password: 'operario-e2e',
         id_rol: operarioRol.id_rol,
-        // Código propio (VARCHAR(10)): el autogenerado EMP-NNN lee el último y
-        // suma 1 sin bloqueo, y dos altas en paralelo chocan con un 409.
+        // Código propio (VARCHAR(10)): independiente del autogenerado EMP-NNN, que
+        // tuvo choques con altas en paralelo (DEF-11, corregido; ver usuarios-codigo.spec.js).
         codigo_empleado: `E${sufijo}`,
       },
     }),
