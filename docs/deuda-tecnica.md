@@ -12,7 +12,7 @@
 
 | # | Prioridad | Deuda | Impacto | Esfuerzo | Dónde | Responsable sugerido |
 |---|---|---|---|---|---|---|
-| 1 | **P1** | El código `EMP-NNN` se repite cuando se crean usuarios al mismo tiempo, y se atasca después de `EMP-999` ([#25](https://github.com/Erquinyer/asteron/issues/25), severidad Alta). | Después del usuario 999, ningún usuario sin código se puede crear (responde 409). | S | `usuarios.controller.js` → `create` | Gabriel |
+| 1 | ~~**P1**~~ ✅ | ~~El código `EMP-NNN` se repite cuando se crean usuarios al mismo tiempo, y se atasca después de `EMP-999`~~ ([#25](https://github.com/Erquinyer/asteron/issues/25), severidad Alta). **Resuelto el 3 dic 2026** (DEF-11): orden por número y reintento ante el choque, con pruebas que fallan sin la corrección. | Después del usuario 999, ningún usuario sin código se puede crear (responde 409). | S | `usuarios.controller.js` → `create` | Gabriel |
 | 2 | **P1** | `docker-compose.prod.yml` y Caddy nunca se han ejecutado de verdad. | El primer despliegue puede fallar en certificados, CSP o permisos de MySQL. | M | `docker-compose.prod.yml`, `Caddyfile` | Gabriel |
 | 3 | **P1** | El correo de datos personales de la política Ley 1581 es provisional (`CORREO_DATOS`). | La política publicada no sirve hasta tener el correo real de Macromet. | S | `PoliticaDatos.jsx` | Gabriel, con Macromet |
 | 4 | **P2** | La cobertura del frontend es del 7,3 % (backend: 78,7 %). | Una regresión en pantallas (Proyectos, Programación) solo la detecta una E2E o un usuario. | L | `frontend/src/pages/` | Nixon (capa Front) |
