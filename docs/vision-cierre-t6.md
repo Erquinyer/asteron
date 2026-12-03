@@ -57,6 +57,6 @@ T7 se da por cerrado cuando:
 
 - La aplicación responde por HTTPS en un dominio real.
 - Hay una semana de monitoreo con un 99 % o más de disponibilidad en horario de planta.
-- El #25 está cerrado con su prueba.
+- ✅ El #25 está cerrado con su prueba (3 dic 2026, DEF-11).
 - Las pruebas de integración corren en el CI.
 - La lista de requisitos llega a 52/52.

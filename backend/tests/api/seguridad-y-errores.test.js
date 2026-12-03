@@ -142,7 +142,7 @@ describe('Hallazgo de seguridad: gestión de usuarios (/api/usuarios)', () => {
 
   it('debe permitir al Administrador Sistema sin consultar permisos', async () => {
     pool.query
-      .mockResolvedValueOnce([[]])                                         // no hay códigos previos
+      .mockResolvedValueOnce([[{ ultimo: 0 }]])                            // no hay códigos previos (MAX → 0)
       .mockResolvedValueOnce([{ insertId: 1 }])
       .mockResolvedValueOnce([[{ id_usuario: 1, codigo_empleado: 'EMP-001' }]])
 
@@ -340,16 +340,19 @@ describe('Contrato de errores: validación y límites de tamaño', () => {
   })
 
   it('debe responder 409 cuando el correo del usuario ya está registrado', async () => {
+    // Mensaje real de MySQL 8: nombra la llave única que se repitió
     pool.query
-      .mockResolvedValueOnce([[]])
-      .mockRejectedValueOnce(Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY' }))
+      .mockResolvedValueOnce([[{ ultimo: 3 }]])
+      .mockRejectedValueOnce(Object.assign(new Error('dup'), {
+        code: 'ER_DUP_ENTRY', sqlMessage: "Duplicate entry 'ana@macromet.com.co' for key 'usuarios.uq_usuario_correo'",
+      }))
 
     const res = await conToken(
       request(app).post('/api/usuarios').send({ nombre: 'Ana', correo: 'ana@macromet.com.co', password: 'Clave1234' }),
       'Administrador Sistema')
 
     expect(res.status).toBe(409)
-    expect(res.body).toEqual({ message: 'El correo o código ya está registrado' })
+    expect(res.body).toEqual({ message: 'El correo ya está registrado' })
   })
 
   it('debe responder 413 en JSON cuando el cuerpo supera el límite de express.json()', async () => {
