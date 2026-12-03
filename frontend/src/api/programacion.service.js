@@ -10,6 +10,8 @@ export const getOcupados        = (fecha)       => api.get('/programacion/ocupad
 })
 export const getActividadesFase = (idFase)      => api.get(`/programacion/fase/${idFase}`)
 export const getEquiposTurno     = (id)          => api.get(`/programacion/${id}/equipos`)
+// Acciones de la actividad que la app registró sin conexión (SC-05)
+export const getSincronizaciones = (id)          => api.get(`/programacion/${id}/sincronizaciones`)
 export const createProgramacion = (data)        => api.post('/programacion', data)
 export const updateProgramacion = (id, data)    => api.put(`/programacion/${id}`, data)
 // config: { cola: true } para los envíos de la cola sin conexión (ver api/axios.js)

@@ -107,7 +107,12 @@ export const getAll = async (req, res) => {
              pr.nombre AS proyecto,
              cl.nombre AS cliente,
              fe.nombre AS fase_nombre, fe.categoria_equipo,
-             dp.producto AS item_producto
+             dp.producto AS item_producto,
+             -- SC-05: acciones que llegaron desde la app sin conexión (marca en la web)
+             (SELECT COUNT(*) FROM sincronizaciones_actividad s
+              WHERE s.id_programacion = pp.id_programacion) AS acciones_sin_conexion,
+             (SELECT COUNT(*) FROM sincronizaciones_actividad s
+              WHERE s.id_programacion = pp.id_programacion AND s.ajustada = 1) AS horas_ajustadas
       FROM programacion_planta pp
       LEFT JOIN usuarios       u  ON pp.id_operario      = u.id_usuario
       LEFT JOIN proyectos      pr ON pp.id_proyecto      = pr.id_proyecto
