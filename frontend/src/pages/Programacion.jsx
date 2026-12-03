@@ -17,6 +17,7 @@ import TurnoModal    from '../components/programacion/TurnoModal'
 import ImportarModal from '../components/programacion/ImportarModal'
 import IniciarActividadModal from '../components/programacion/IniciarActividadModal'
 import { preguntaEquipo } from '../components/programacion/useSeleccionHerramientas'
+import RegistroSinConexion, { MarcaSinConexion } from '../components/programacion/RegistroSinConexion'
 import toast      from 'react-hot-toast'
 import { clicConTeclado } from '../utils/teclado'
 
@@ -207,6 +208,7 @@ function ActivityRow({ item, onClick, onIniciar, onCompletar, onEditar, onCancel
       <div className="min-w-[180px] flex-1">
         <p className="text-[13px] font-medium text-ink truncate">
           {item.fase_nombre || item.observaciones?.split('\n')[0] || 'Sin fase asignada'}
+          {item.acciones_sin_conexion > 0 && <span className="ml-1.5"><MarcaSinConexion item={item} /></span>}
           {item.item_producto && (
             <span className="ml-1.5 font-mono text-[10px] font-semibold text-secondary
               bg-secondary/10 px-1.5 py-[1px] rounded-badge align-middle"
@@ -697,6 +699,9 @@ function TaskDetailModal({ item, onClose, onIniciar, onCompletar, onEditar, onCa
               </div>
             </div>
 
+            {/* SC-05: acciones que el operario hizo sin señal */}
+            <RegistroSinConexion item={item} />
+
             {item.estado === 'completado' && (
               <CorreccionTiempos item={item} onCorregido={onCorregido} />
             )}
@@ -862,6 +867,7 @@ function KanbanCard({ item, draggable, onDragStart, onClick }) {
     >
       <p className="text-[12.5px] font-medium text-ink truncate">
         {item.fase_nombre || item.observaciones?.split('\n')[0] || 'Sin fase asignada'}
+        {item.acciones_sin_conexion > 0 && <span className="ml-1.5"><MarcaSinConexion item={item} /></span>}
       </p>
       {item.item_producto && (
         <span className="inline-block mt-1 font-mono text-[10px] font-semibold text-secondary
